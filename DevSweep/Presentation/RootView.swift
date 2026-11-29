@@ -1,0 +1,46 @@
+import SwiftUI
+
+struct RootView: View {
+    @State private var selection: AppRoute? = .overview
+
+    var body: some View {
+        NavigationSplitView {
+            List(AppRoute.allCases, selection: $selection) { route in
+                Label(route.title, systemImage: route.symbol)
+                    .tag(route)
+            }
+            .navigationSplitViewColumnWidth(min: 190, ideal: 210, max: 260)
+            .safeAreaInset(edge: .top) {
+                Text("DevSweep")
+                    .font(.system(.title3, design: .rounded, weight: .bold))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 4)
+            }
+        } detail: {
+            switch selection ?? .overview {
+            case .overview:
+                OverviewView()
+            case .smartScan:
+                SmartScanView()
+            case .history:
+                HistoryView()
+            case let route:
+                ComingSoonView(route: route)
+            }
+        }
+    }
+}
+
+/// Honest placeholder for screens that are not built yet.
+struct ComingSoonView: View {
+    let route: AppRoute
+
+    var body: some View {
+        ContentUnavailableView {
+            Label(route.title, systemImage: route.symbol)
+        } description: {
+            Text("Not built yet. Planned for \(route.plannedPhase).")
+        }
+    }
+}

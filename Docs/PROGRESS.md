@@ -1,0 +1,56 @@
+# DevSweep Progress
+
+## Phase 1, Week 1 (2026-11-29)
+
+### Decisions (confirmed by owner)
+- Direct distribution first (Developer ID, notarized). No Mac App Store build for now.
+- Minimum macOS 14. Swift 6 language mode.
+- Lifetime price to be tested (not the monthly/annual hypotheses).
+- Duplicates, Docker actions and the AI model manager come after the MVP.
+
+### Built and tested
+| Item | Status | Evidence |
+|---|---|---|
+| Xcode project (XcodeGen `project.yml`) | Done | `xcodebuild test` succeeds |
+| `DevSweepKit` package: domain models, location catalog, `FileSystemService`, `StorageAnalyticsService`, logging | Done | 9 unit tests pass (`swift test`) |
+| `AppEnvironment` (DI), `AppRoute`, sidebar navigation | Done | builds |
+| Overview dashboard (capacity ring, development storage, potential cleanup, category breakdown) | Done | `OverviewViewModel` test passes |
+| Real-data check | Done | After hard-link dedupe, scanner equals `du -sk` exactly for DerivedData, Archives, npm, SwiftPM and Gradle. Simulators differ by 2.4 MB of 56 GB (0.004%); files were changing while the apps ran, so this is probably live churn (not confirmed). |
+
+### Not built yet (placeholders say so in the UI)
+Smart Scan, Xcode Cleaner, Developer Tools, Large Files, Duplicates, History, Settings, Onboarding, Cleanup Engine, SafetyGuard, Permissions Manager, Licensing.
+
+### Known limitations and notes
+- Hard-linked files are now counted once (fixed in Week 2).
+- **Docker** size is the Docker Desktop data folder only, not `docker system df`.
+- **Full Disk Access** isn't detected yet (Week 5). The UI shows a hint if any folder had read errors.
+- **Visual check:** the dashboard has not been visually inspected in a running window yet. Only build and logic tests have been run.
+- **Build location:** the project sits in an iCloud-synced `~/Documents`, which breaks code signing with "resource fork / detritus" errors. Build with `-derivedDataPath /tmp/...` and `swift test --scratch-path /tmp/...`. Consider moving the project out of Documents.
+- Package keeps a single `DevSweepKit` target with subfolders instead of one target per layer. Split it if build times or boundaries require it.
+- Signing is currently disabled for CI-style builds (`CODE_SIGNING_ALLOWED=NO`). A Team ID is needed for signed builds.
+
+### Next: Week 2
+Scanning engine protocol, Smart Scan UI, SafetyGuard, Cleanup Engine (Trash only), confirmation sheet, SwiftData cleanup history. Tests must prove that deletes outside the allow-list are rejected.
+
+## Phase 1, Week 2 (2026-11-29)
+
+### Built
+- `SafetyGuard`: allow-list per location. Only `.regenerable` locations. Whole-mode items must equal the location folder, children-mode items must be direct children. Rejects symlinks, `..`, symlinked parent folders leading outside, missing items, unknown locations.
+- `CleanupEngine`: executes only a user-confirmed plan, re-validates each item with `SafetyGuard` right before removal, and moves to the Trash only (`FileManager.trashItem`). No permanent delete path exists.
+- `SmartScanService`: read-only scan of regenerable locations (per-project DerivedData / DeviceSupport items, whole-folder items for caches).
+- `SwiftDataCleanupHistoryStore`: persists date, categories, item count, bytes recovered, failures and paths.
+- UI: Smart Scan screen (grouped results, nothing preselected, Reveal in Finder), confirmation sheet listing every path, Cleanup History screen.
+
+### Tests
+- Package (`swift test`): 57 tests pass, covering the guard, engine, scan service, history store, file system service and models.
+- App (`xcodebuild test`): 20 tests pass, covering Smart Scan and History view models and routing.
+- One engine test moves a fixture folder to the real Trash and removes it again.
+
+### Not verified yet
+- Smart Scan and the confirmation sheet have **not been run in a window**, and a real cleanup on this Mac's actual DerivedData has not been run. Only fixtures and fakes were used for deletion.
+- Xcode running while DerivedData is cleaned is not detected yet (Week 3).
+- Free-tier limits are not applied yet (Week 5).
+- Project is still under iCloud-synced `~/Documents`; builds go to `/tmp`.
+
+### Next: Week 3
+Xcode Cleaner: simulators via allow-listed `xcrun simctl`, archives with an explicit warning, DeviceSupport by version, SPM cache, Xcode-running detection.

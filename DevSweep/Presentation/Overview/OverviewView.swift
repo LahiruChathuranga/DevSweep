@@ -1,0 +1,156 @@
+import SwiftUI
+import DevSweepKit
+
+struct OverviewView: View {
+    @Environment(AppEnvironment.self) private var environment
+
+    var body: some View {
+        let model = environment.overview
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                header(model)
+                if let volume = model.volume {
+                    HStack(alignment: .top, spacing: 20) {
+                        capacityCard(volume: volume, summary: model.summary)
+                        reclaimCard(summary: model.summary, model: model)
+                    }
+                    breakdownCard(summary: model.summary, model: model)
+                } else if case .failed(let message) = model.phase {
+                    ContentUnavailableView(message, systemImage: "exclamationmark.triangle")
+                }
+            }
+            .padding(28)
+        }
+        .navigationTitle("Overview")
+        .toolbar {
+            ToolbarItem {
+                Button {
+                    model.isScanning ? model.cancel() : model.refresh()
+                } label: {
+                    Label(model.isScanning ? "Stop" : "Rescan",
+                          systemImage: model.isScanning ? "stop.fill" : "arrow.clockwise")
+                }
+            }
+        }
+        .task {
+            if model.phase == .idle { model.refresh() }
+        }
+    }
+
+    private func header(_ model: OverviewViewModel) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Take back your Mac.")
+                .font(.system(size: 30, weight: .bold, design: .rounded))
+            Group {
+                if model.isScanning {
+                    Text("Scanning development locations… \(model.completedLocations)/\(model.totalLocations)")
+                } else if let date = model.lastScanDate {
+                    Text("Last scanned \(date.formatted(.relative(presentation: .named)))")
+                } else {
+                    Text("Read-only scan. Nothing is deleted without your confirmation.")
+                }
+            }
+            .foregroundStyle(.secondary)
+            if model.isScanning {
+                ProgressView(value: model.progress).padding(.top, 6)
+            }
+        }
+    }
+
+    private func capacityCard(volume: VolumeInfo, summary: StorageSummary) -> some View {
+        let total = Double(max(volume.totalBytes, 1))
+        return Card {
+            HStack(spacing: 28) {
+                CapacityRing(usedFraction: Double(volume.usedBytes) / total,
+                             devFraction: Double(summary.developmentBytes) / total)
+                    .frame(width: 150, height: 150)
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(volume.name).font(.headline)
+                    stat("Capacity", ByteFormat.string(volume.totalBytes))
+                    stat("Used", ByteFormat.string(volume.usedBytes))
+                    stat("Available", ByteFormat.string(volume.availableBytes))
+                    stat("Development", ByteFormat.string(summary.developmentBytes),
+                         tint: .accentColor)
+                }
+            }
+        }
+    }
+
+    private func reclaimCard(summary: StorageSummary, model: OverviewViewModel) -> some View {
+        Card {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Potential cleanup").font(.headline).foregroundStyle(.secondary)
+                Text(ByteFormat.string(summary.potentialCleanupBytes))
+                    .font(.system(size: 40, weight: .bold, design: .rounded))
+                    .contentTransition(.numericText())
+                    .animation(.smooth, value: summary.potentialCleanupBytes)
+                Text("Caches that tools rebuild or re-download automatically.")
+                    .font(.callout).foregroundStyle(.secondary)
+                if summary.reviewRequiredBytes > 0 {
+                    Divider().padding(.vertical, 4)
+                    stat("Needs your review", ByteFormat.string(summary.reviewRequiredBytes))
+                    Text("Archives, simulators, models and Docker data are never counted as safe to remove.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    private func breakdownCard(summary: StorageSummary, model: OverviewViewModel) -> some View {
+        Card {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("Development storage").font(.headline)
+                if summary.usages.isEmpty {
+                    Text(model.isScanning ? "Measuring…" : "No development data found in known locations.")
+                        .foregroundStyle(.secondary)
+                } else {
+                    SegmentedBar(segments: summary.categoryTotals.map {
+                        ($0.category.color, Double($0.bytes))
+                    })
+                    ForEach(summary.categoryTotals) { total in
+                        categoryRow(total, usages: summary.usages)
+                    }
+                    if summary.hasAccessErrors {
+                        Label("Some folders couldn't be fully read, so sizes may be underreported. Full Disk Access can help.",
+                              systemImage: "lock.shield")
+                            .font(.caption).foregroundStyle(.orange)
+                    }
+                }
+            }
+        }
+    }
+
+    private func categoryRow(_ total: CategoryTotal, usages: [LocationUsage]) -> some View {
+        let items = usages.filter { $0.location.category == total.category }
+            .sorted { $0.bytes > $1.bytes }
+        return DisclosureGroup {
+            ForEach(items) { item in
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.location.name)
+                        Text(item.location.summary).font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Text(ByteFormat.string(item.bytes)).monospacedDigit().foregroundStyle(.secondary)
+                }
+                .padding(.vertical, 2)
+            }
+        } label: {
+            HStack {
+                Circle().fill(total.category.color).frame(width: 10, height: 10)
+                Text(total.category.displayName)
+                Spacer()
+                Text(ByteFormat.string(total.bytes)).monospacedDigit().foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func stat(_ label: String, _ value: String, tint: Color = .primary) -> some View {
+        HStack {
+            Text(label).foregroundStyle(.secondary)
+            Spacer(minLength: 16)
+            Text(value).monospacedDigit().fontWeight(.medium).foregroundStyle(tint)
+        }
+        .frame(maxWidth: 260)
+    }
+}

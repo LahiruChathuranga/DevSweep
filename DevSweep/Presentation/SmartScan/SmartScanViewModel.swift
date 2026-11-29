@@ -1,0 +1,125 @@
+import Foundation
+import Observation
+import DevSweepKit
+
+struct ScanGroup: Identifiable, Equatable {
+    let location: DevLocation
+    let items: [CleanupItem]
+    var id: String { location.id }
+    var bytes: Int64 { items.reduce(0) { $0 + $1.bytes } }
+}
+
+@MainActor
+@Observable
+final class SmartScanViewModel {
+    enum Phase: Equatable { case idle, scanning, ready, cleaning, done }
+
+    private(set) var phase: Phase = .idle
+    private(set) var groups: [ScanGroup] = []
+    private(set) var selection: Set<String> = []
+    private(set) var completedLocations = 0
+    private(set) var cleanupProgress: (done: Int, total: Int) = (0, 0)
+    private(set) var lastReport: CleanupReport?
+    private(set) var historyError: String?
+    var isConfirmationPresented = false
+
+    private let scanEngine: any ScanEngine
+    private let cleanupEngine: any CleanupExecuting
+    private let history: any CleanupHistoryStoring
+    private var scanTask: Task<Void, Never>?
+
+    init(scanEngine: any ScanEngine, cleanupEngine: any CleanupExecuting, history: any CleanupHistoryStoring) {
+        self.scanEngine = scanEngine
+        self.cleanupEngine = cleanupEngine
+        self.history = history
+    }
+
+    var totalLocations: Int { scanEngine.scannableCount }
+    var progress: Double {
+        totalLocations == 0 ? 0 : min(1, Double(completedLocations) / Double(totalLocations))
+    }
+    var allItems: [CleanupItem] { groups.flatMap(\.items) }
+    var totalBytes: Int64 { allItems.reduce(0) { $0 + $1.bytes } }
+    var selectedItems: [CleanupItem] { allItems.filter { selection.contains($0.id) } }
+    var selectedBytes: Int64 { selectedItems.reduce(0) { $0 + $1.bytes } }
+
+    func startScan() {
+        guard phase != .scanning, phase != .cleaning else { return }
+        groups = []
+        selection = []
+        completedLocations = 0
+        lastReport = nil
+        historyError = nil
+        phase = .scanning
+        scanTask = Task { [scanEngine] in
+            var collected: [ScanGroup] = []
+            for await batch in scanEngine.scan() {
+                self.completedLocations += 1
+                if !batch.items.isEmpty {
+                    collected.append(ScanGroup(location: batch.location, items: batch.items))
+                    collected.sort { $0.bytes > $1.bytes }
+                    self.groups = collected
+                }
+            }
+            if Task.isCancelled { return }
+            self.phase = .ready
+        }
+    }
+
+    func cancelScan() {
+        scanTask?.cancel()
+        scanTask = nil
+        if phase == .scanning { phase = groups.isEmpty ? .idle : .ready }
+    }
+
+    func isSelected(_ item: CleanupItem) -> Bool { selection.contains(item.id) }
+
+    func toggle(_ item: CleanupItem) {
+        if selection.contains(item.id) { selection.remove(item.id) } else { selection.insert(item.id) }
+    }
+
+    func setGroup(_ group: ScanGroup, selected: Bool) {
+        let ids = Set(group.items.map(\.id))
+        if selected { selection.formUnion(ids) } else { selection.subtract(ids) }
+    }
+
+    func isGroupFullySelected(_ group: ScanGroup) -> Bool {
+        group.items.allSatisfy { selection.contains($0.id) }
+    }
+
+    func clearSelection() { selection = [] }
+
+    /// Opens the confirmation sheet. Nothing is removed until `confirmCleanup()`.
+    func requestCleanup() {
+        guard phase == .ready, !selection.isEmpty else { return }
+        isConfirmationPresented = true
+    }
+
+    func cancelConfirmation() { isConfirmationPresented = false }
+
+    func confirmCleanup() async {
+        guard phase == .ready, isConfirmationPresented else { return }
+        isConfirmationPresented = false
+        let plan = CleanupPlan(items: selectedItems).confirmed()
+        phase = .cleaning
+        cleanupProgress = (0, plan.items.count)
+        let report = await cleanupEngine.execute(plan) { done, total in
+            Task { @MainActor in self.cleanupProgress = (done, total) }
+        }
+        lastReport = report
+        do {
+            try await history.save(report)
+        } catch {
+            historyError = "Cleanup finished, but it could not be saved to history."
+        }
+        let removed = Set(report.trashedItems.map(\.id))
+        groups = groups.compactMap { group in
+            let remaining = group.items.filter { !removed.contains($0.id) }
+            return remaining.isEmpty ? nil : ScanGroup(location: group.location, items: remaining)
+        }
+        selection.subtract(removed)
+        phase = .done
+    }
+
+    func dismissResult() { phase = groups.isEmpty ? .idle : .ready }
+}
