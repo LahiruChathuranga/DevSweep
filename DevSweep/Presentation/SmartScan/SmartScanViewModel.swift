@@ -22,16 +22,27 @@ final class SmartScanViewModel {
     private(set) var lastReport: CleanupReport?
     private(set) var historyError: String?
     var isConfirmationPresented = false
+    private(set) var isXcodeRunning = false
 
     private let scanEngine: any ScanEngine
     private let cleanupEngine: any CleanupExecuting
     private let history: any CleanupHistoryStoring
+    private let xcodeMonitor: (any XcodeProcessMonitoring)?
     private var scanTask: Task<Void, Never>?
 
-    init(scanEngine: any ScanEngine, cleanupEngine: any CleanupExecuting, history: any CleanupHistoryStoring) {
+    init(scanEngine: any ScanEngine, cleanupEngine: any CleanupExecuting, history: any CleanupHistoryStoring,
+         xcodeMonitor: (any XcodeProcessMonitoring)? = nil) {
         self.scanEngine = scanEngine
         self.cleanupEngine = cleanupEngine
         self.history = history
+        self.xcodeMonitor = xcodeMonitor
+    }
+
+    func refreshXcodeStatus() { isXcodeRunning = xcodeMonitor?.isXcodeRunning ?? false }
+
+    /// Warnings shown in the confirmation sheet for the current selection.
+    var confirmationWarnings: [String] {
+        CleanupWarnings.warnings(for: selectedItems, xcodeRunning: isXcodeRunning)
     }
 
     var totalLocations: Int { scanEngine.scannableCount }
@@ -45,6 +56,7 @@ final class SmartScanViewModel {
 
     func startScan() {
         guard phase != .scanning, phase != .cleaning else { return }
+        refreshXcodeStatus()
         groups = []
         selection = []
         completedLocations = 0
@@ -92,6 +104,7 @@ final class SmartScanViewModel {
     /// Opens the confirmation sheet. Nothing is removed until `confirmCleanup()`.
     func requestCleanup() {
         guard phase == .ready, !selection.isEmpty else { return }
+        refreshXcodeStatus()
         isConfirmationPresented = true
     }
 
@@ -112,7 +125,7 @@ final class SmartScanViewModel {
         } catch {
             historyError = "Cleanup finished, but it could not be saved to history."
         }
-        let removed = Set(report.trashedItems.map(\.id))
+        let removed = Set(report.removedItems.map(\.id))
         groups = groups.compactMap { group in
             let remaining = group.items.filter { !removed.contains($0.id) }
             return remaining.isEmpty ? nil : ScanGroup(location: group.location, items: remaining)

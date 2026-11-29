@@ -48,13 +48,13 @@ public actor SwiftDataCleanupHistoryStore: CleanupHistoryStoring {
 
     @discardableResult
     public func save(_ report: CleanupReport) async throws -> CleanupRecord? {
-        guard report.trashedCount > 0 || report.failedCount > 0 else { return nil }
-        let names = Array(Set(report.trashedItems.map(\.locationName))).sorted()
+        guard report.removedCount > 0 || report.failedCount > 0 else { return nil }
+        let names = Array(Set(report.removedItems.map(\.locationName))).sorted()
         let record = CleanupRecord(date: report.date, categoryNames: names,
-                                   itemCount: report.trashedCount,
+                                   itemCount: report.removedCount,
                                    bytesRecovered: report.bytesRecovered,
                                    failedCount: report.failedCount,
-                                   paths: report.trashedItems.map { $0.url.path })
+                                   paths: report.removedItems.map { $0.url.path })
         modelContext.insert(CleanupRecordEntity(record: record))
         try modelContext.save()
         return record

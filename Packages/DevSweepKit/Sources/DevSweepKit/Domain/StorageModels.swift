@@ -40,6 +40,8 @@ public enum ItemMode: String, Sendable {
     case whole
     /// Each direct child of the location folder is its own item (e.g. per-project DerivedData).
     case children
+    /// Items two levels down (e.g. Archives/<date>/<App>.xcarchive).
+    case grandchildren
 }
 
 /// A well-known, fixed development location relative to the user's home folder.
@@ -51,10 +53,12 @@ public struct DevLocation: Sendable, Identifiable, Equatable {
     public let reclaimClass: ReclaimClass
     public let summary: String
     public let itemMode: ItemMode
+    /// When set, only items with this path extension are ever offered or removed.
+    public let requiredPathExtension: String?
 
     public init(id: String, name: String, category: StorageCategory,
                 relativePath: String, reclaimClass: ReclaimClass, summary: String,
-                itemMode: ItemMode = .whole) {
+                itemMode: ItemMode = .whole, requiredPathExtension: String? = nil) {
         self.id = id
         self.name = name
         self.category = category
@@ -62,6 +66,7 @@ public struct DevLocation: Sendable, Identifiable, Equatable {
         self.reclaimClass = reclaimClass
         self.summary = summary
         self.itemMode = itemMode
+        self.requiredPathExtension = requiredPathExtension
     }
 }
 

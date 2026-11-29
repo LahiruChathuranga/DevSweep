@@ -147,7 +147,7 @@ struct CleanupModelTests {
 
     @Test func catalogMarksPerProjectLocationsAsChildren() {
         let children = DevLocationCatalog.all.filter { $0.itemMode == .children }.map(\.id)
-        #expect(Set(children) == ["xcode.derivedData", "xcode.deviceSupport"])
+        #expect(Set(children) == ["xcode.derivedData", "xcode.deviceSupport", "xcode.watchDeviceSupport"])
     }
 
     @Test func summaryLockedProperties() {

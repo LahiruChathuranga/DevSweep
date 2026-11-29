@@ -58,7 +58,10 @@ public struct CleanupPlan: Sendable, Equatable {
 }
 
 public enum CleanupOutcome: Sendable, Equatable {
+    /// Moved to the Trash (recoverable).
     case trashed
+    /// Permanently removed (for example simulators, deleted through simctl). Not recoverable.
+    case deleted
     case rejected(SafetyViolation)
     case failed(String)
 }
@@ -86,8 +89,14 @@ public struct CleanupReport: Sendable, Equatable {
         results.filter { $0.outcome == .trashed }.map(\.item)
     }
     public var trashedCount: Int { trashedItems.count }
+    public var permanentlyDeletedItems: [CleanupItem] {
+        results.filter { $0.outcome == .deleted }.map(\.item)
+    }
+    /// Everything that is gone from its original place, whether trashed or permanently deleted.
+    public var removedItems: [CleanupItem] { trashedItems + permanentlyDeletedItems }
+    public var removedCount: Int { removedItems.count }
     /// Based on sizes measured at scan time.
-    public var bytesRecovered: Int64 { trashedItems.reduce(0) { $0 + $1.bytes } }
+    public var bytesRecovered: Int64 { removedItems.reduce(0) { $0 + $1.bytes } }
     public var rejectedCount: Int {
         results.filter { if case .rejected = $0.outcome { true } else { false } }.count
     }

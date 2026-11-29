@@ -17,21 +17,23 @@ public protocol ScanEngine: Sendable {
     func scan() -> AsyncStream<ScanBatch>
 }
 
-/// Finds removable items in regenerable development locations. Never modifies anything.
+/// Finds removable items in development locations. Never modifies anything.
 public struct SmartScanService: ScanEngine {
     private let fileSystem: FileSystemService
     private let homeDirectory: URL
     private let locations: [DevLocation]
     private let maxConcurrency: Int
 
+    /// - Parameter includedClasses: which locations to offer. Smart Scan uses regenerable only;
+    ///   the Xcode Cleaner also includes review-required Archives.
     public init(fileSystem: FileSystemService = LocalFileSystemService(),
                 homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser,
                 locations: [DevLocation] = DevLocationCatalog.all,
+                includedClasses: Set<ReclaimClass> = [.regenerable],
                 maxConcurrency: Int = 4) {
         self.fileSystem = fileSystem
         self.homeDirectory = homeDirectory
-        // Only regenerable locations are ever offered for cleanup.
-        self.locations = locations.filter { $0.reclaimClass == .regenerable }
+        self.locations = locations.filter { includedClasses.contains($0.reclaimClass) }
         self.maxConcurrency = max(1, maxConcurrency)
     }
 
@@ -81,6 +83,14 @@ public struct SmartScanService: ScanEngine {
                                fileCount: size.fileCount, modificationDate: modified)
         }
 
+        func usable(_ entries: [DirectoryEntry]) -> [DirectoryEntry] {
+            entries.filter { entry in
+                guard !entry.isSymbolicLink, entry.url.lastPathComponent != ".DS_Store" else { return false }
+                if let required = location.requiredPathExtension { return entry.url.pathExtension == required }
+                return true
+            }
+        }
+
         var items: [CleanupItem] = []
         switch location.itemMode {
         case .whole:
@@ -89,10 +99,21 @@ public struct SmartScanService: ScanEngine {
             if let item = await makeItem(url: root, modified: modified) { items.append(item) }
         case .children:
             guard let entries = try? fileSystem.contentsOfDirectory(at: root) else { return [] }
-            for entry in entries where !entry.isSymbolicLink && entry.url.lastPathComponent != ".DS_Store" {
+            for entry in usable(entries) {
                 if Task.isCancelled { break }
                 if let item = await makeItem(url: entry.url, modified: entry.modificationDate) {
                     items.append(item)
+                }
+            }
+        case .grandchildren:
+            guard let parents = try? fileSystem.contentsOfDirectory(at: root) else { return [] }
+            for parent in parents where parent.isDirectory && !parent.isSymbolicLink {
+                guard let entries = try? fileSystem.contentsOfDirectory(at: parent.url) else { continue }
+                for entry in usable(entries) {
+                    if Task.isCancelled { break }
+                    if let item = await makeItem(url: entry.url, modified: entry.modificationDate) {
+                        items.append(item)
+                    }
                 }
             }
         }

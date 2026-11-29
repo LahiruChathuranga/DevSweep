@@ -54,3 +54,30 @@ Scanning engine protocol, Smart Scan UI, SafetyGuard, Cleanup Engine (Trash only
 
 ### Next: Week 3
 Xcode Cleaner: simulators via allow-listed `xcrun simctl`, archives with an explicit warning, DeviceSupport by version, SPM cache, Xcode-running detection.
+
+## Phase 2, Week 3: Xcode Cleaner (2026-11-29)
+
+### Built
+- Xcode Cleaner screen with two tabs: **Build Files & Archives** (DerivedData, iOS/watchOS Device Support, Swift Package cache, Archives) and **Simulators**.
+- Archives are offered only in the Xcode Cleaner (never in Smart Scan), exactly two levels down (`Archives/<date>/<name>.xcarchive`), never preselected, trashed (recoverable), with a crash-symbolication warning.
+- `SafetyGuard` now supports per-instance opt-in classes, a `.grandchildren` depth rule and a required path extension. The default guard still allows regenerable locations only.
+- `SimulatorService`: lists devices and runtimes with `xcrun simctl ... -j`. Deletion uses only `simctl delete <UUID>` built by a fixed `SimctlCommand` allow-list (UUID-validated, no shell). Devices not fully shut down are never deleted, and state is re-read right before each delete.
+- Simulator deletion is **permanent** (not recoverable from the Trash). The UI and confirmation sheet say so, and history records it as a permanent deletion.
+- Xcode-running detection (`NSWorkspace`) with a banner and a confirmation-sheet warning for DerivedData.
+- Runtimes are **listed only** (size, version, last used). Deleting runtimes is not built.
+
+### Tests
+- Package: 102 tests pass. App: 33 tests pass. Simulator tests use a fake process runner, so no real simulator was deleted by tests.
+
+### Verified on this Mac (read-only, nothing deleted)
+- 46 simulator devices, 6 in use: matches `simctl`.
+- 7 runtimes, 52,583,699,604 bytes: identical to `simctl runtime list`.
+- Archives: 181 found, equal to `find`; 12,923,156 KB equals `du`.
+- Xcode detected as running (it was).
+- Simulator device sizes (57.8 GB) count the whole device folder and agree with `du`; `simctl`'s own `dataPathSize` (50.1 GB) covers only the `data` subfolder.
+
+### Not verified
+- The Xcode Cleaner and Simulators screens have not been run in a window.
+- No real `simctl delete` or Archive trashing has been run on real data.
+- Runtime deletion is not implemented (it is about 52 GB here, so likely the highest-value Xcode item). It needs `simctl runtime delete`, and its behaviour on cryptex-mounted runtimes must be tested on a throwaway runtime first.
+- Watch Device Support folder does not exist on this machine, so only the empty case was exercised on real data.

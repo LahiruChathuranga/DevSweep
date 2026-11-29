@@ -3,11 +3,17 @@ import AppKit
 import DevSweepKit
 
 struct SmartScanView: View {
-    @Environment(AppEnvironment.self) private var environment
+    @Bindable var model: SmartScanViewModel
+    var title = "Smart Scan"
+    var introLines: [(symbol: String, text: String)] = [
+        ("checkmark.shield", "Only caches that tools rebuild automatically are included."),
+        ("lock", "Archives, simulators, Docker and AI models are never offered here."),
+        ("folder.badge.minus", "Your project source files are never touched.")
+    ]
 
     var body: some View {
-        @Bindable var model = environment.smartScan
         VStack(spacing: 0) {
+            if model.isXcodeRunning { xcodeBanner }
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     header(model)
@@ -25,7 +31,7 @@ struct SmartScanView: View {
             }
             if model.phase == .ready || model.phase == .cleaning { bottomBar(model) }
         }
-        .navigationTitle("Smart Scan")
+        .navigationTitle(title)
         .toolbar {
             ToolbarItem {
                 Button {
@@ -40,6 +46,14 @@ struct SmartScanView: View {
         .sheet(isPresented: $model.isConfirmationPresented) {
             ConfirmationSheet(model: model)
         }
+    }
+
+    private var xcodeBanner: some View {
+        Label("Xcode is running. Quit it before cleaning DerivedData.", systemImage: "exclamationmark.triangle.fill")
+            .foregroundStyle(.orange)
+            .padding(.horizontal, 28).padding(.vertical, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.orange.opacity(0.12))
     }
 
     private func header(_ model: SmartScanViewModel) -> some View {
@@ -73,10 +87,10 @@ struct SmartScanView: View {
     private var intro: some View {
         Card {
             VStack(alignment: .leading, spacing: 10) {
-                Label("Only caches that tools rebuild automatically are included.", systemImage: "checkmark.shield")
-                Label("Archives, simulators, Docker and AI models are never offered here.", systemImage: "lock")
-                Label("Your project source files are never touched.", systemImage: "folder.badge.minus")
-                Button("Start Scan") { environment.smartScan.startScan() }
+                ForEach(introLines.indices, id: \.self) { index in
+                    Label(introLines[index].text, systemImage: introLines[index].symbol)
+                }
+                Button("Start Scan") { model.startScan() }
                     .buttonStyle(.borderedProminent).controlSize(.large).padding(.top, 6)
             }
         }
@@ -174,7 +188,7 @@ struct SmartScanView: View {
 
 /// Lists exactly what will be removed. The only way to start a cleanup.
 struct ConfirmationSheet: View {
-    let model: SmartScanViewModel
+    var model: SmartScanViewModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -182,6 +196,9 @@ struct ConfirmationSheet: View {
                 .font(.title2.weight(.semibold))
             Text("\(ByteFormat.string(model.selectedBytes)) will be freed once the Trash is emptied. You can restore anything from the Trash with Put Back.")
                 .foregroundStyle(.secondary)
+            ForEach(model.confirmationWarnings, id: \.self) { warning in
+                Label(warning, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(.orange)
+            }
             List(model.selectedItems) { item in
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {

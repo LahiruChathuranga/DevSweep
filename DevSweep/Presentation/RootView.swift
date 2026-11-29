@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct RootView: View {
+    @Environment(AppEnvironment.self) private var environment
     @State private var selection: AppRoute? = .overview
 
     var body: some View {
@@ -22,7 +23,9 @@ struct RootView: View {
             case .overview:
                 OverviewView()
             case .smartScan:
-                SmartScanView()
+                SmartScanView(model: environment.smartScan)
+            case .xcode:
+                XcodeCleanerView()
             case .history:
                 HistoryView()
             case let route:
