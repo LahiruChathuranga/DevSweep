@@ -75,11 +75,64 @@ struct SegmentedBar: View {
 }
 
 struct Card<Content: View>: View {
+    var padding: CGFloat = 18
     @ViewBuilder var content: Content
     var body: some View {
         content
-            .padding(20)
+            .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.background.secondary, in: RoundedRectangle(cornerRadius: 14))
+            .background(.background.secondary, in: RoundedRectangle(cornerRadius: 12))
+            .overlay(
+                RoundedRectangle(cornerRadius: 12)
+                    .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
+            )
+    }
+}
+
+/// Amber warning banner matching the Claude Design callout style.
+struct WarningBanner<Trailing: View>: View {
+    let symbol: String
+    let title: String
+    let detail: String
+    @ViewBuilder var trailing: Trailing
+
+    init(symbol: String = "exclamationmark.triangle", title: String, detail: String,
+         @ViewBuilder trailing: () -> Trailing = { EmptyView() }) {
+        self.symbol = symbol
+        self.title = title
+        self.detail = detail
+        self.trailing = trailing()
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol)
+                .foregroundStyle(.orange)
+                .font(.callout.weight(.semibold))
+            Text("\(Text(title).fontWeight(.semibold).foregroundStyle(.primary)) \(Text(detail).foregroundStyle(.secondary))")
+                .font(.caption)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8)
+            trailing
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(.orange.opacity(0.10), in: RoundedRectangle(cornerRadius: 10))
+        .overlay(
+            RoundedRectangle(cornerRadius: 10)
+                .strokeBorder(.orange.opacity(0.32), lineWidth: 1)
+        )
+    }
+}
+
+/// Compact uppercase section label used in KPI and dashboard cards.
+struct CardEyebrow: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View {
+        Text(text.uppercased())
+            .font(.system(size: 11, weight: .semibold))
+            .tracking(0.6)
+            .foregroundStyle(.secondary)
     }
 }

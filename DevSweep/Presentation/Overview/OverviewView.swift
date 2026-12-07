@@ -16,19 +16,22 @@ struct OverviewView: View {
     var body: some View {
         let model = environment.overview
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 18) {
                 header(model)
                 if let volume = model.volume {
-                    HStack(alignment: .top, spacing: 20) {
+                    HStack(alignment: .top, spacing: 16) {
                         capacityCard(volume: volume, summary: model.summary)
-                        reclaimCard(summary: model.summary, model: model)
+                        reclaimCard(summary: model.summary)
                     }
-                    breakdownCard(summary: model.summary, model: model)
+                    breakdownCard(volume: volume, summary: model.summary, model: model)
+                    if model.summary.hasAccessErrors || environment.settings.fullDiskAccessStatus == .denied {
+                        accessBanner
+                    }
                 } else if case .failed(let message) = model.phase {
                     ContentUnavailableView(message, systemImage: "exclamationmark.triangle")
                 }
             }
-            .padding(28)
+            .padding(24)
         }
         .navigationTitle("Overview")
         .toolbar {
@@ -40,6 +43,14 @@ struct OverviewView: View {
                           systemImage: model.isScanning ? "stop.fill" : "arrow.clockwise")
                 }
             }
+            if model.summary.potentialCleanupBytes > 0 {
+                ToolbarItem {
+                    Button("Review \(ByteFormat.string(model.summary.potentialCleanupBytes))…") {
+                        onNavigate(.smartScan)
+                    }
+                    .buttonStyle(.borderedProminent)
+                }
+            }
         }
         .task {
             if model.phase == .idle { model.refresh() }
@@ -49,10 +60,12 @@ struct OverviewView: View {
     private func header(_ model: OverviewViewModel) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Take back your Mac.")
-                .font(.system(size: 30, weight: .bold, design: .rounded))
+                .font(.system(size: 28, weight: .bold, design: .rounded))
             Group {
                 if model.isScanning {
                     Text("Scanning development locations… \(model.completedLocations)/\(model.totalLocations)")
+                } else if model.summary.developmentBytes > 0 {
+                    Text("\(ByteFormat.string(model.summary.developmentBytes)) of this disk is developer data. \(ByteFormat.string(model.summary.potentialCleanupBytes)) of it can be cleared right now — your tools rebuild it on demand.")
                 } else if let date = model.lastScanDate {
                     Text("Last scanned \(date.formatted(.relative(presentation: .named)))")
                 } else {
@@ -69,58 +82,112 @@ struct OverviewView: View {
     private func capacityCard(volume: VolumeInfo, summary: StorageSummary) -> some View {
         let total = Double(max(volume.totalBytes, 1))
         return Card {
-            HStack(spacing: 28) {
-                CapacityRing(usedFraction: Double(volume.usedBytes) / total,
-                             devFraction: Double(summary.developmentBytes) / total)
-                    .frame(width: 150, height: 150)
-                VStack(alignment: .leading, spacing: 10) {
-                    Text(volume.name).font(.headline)
-                    stat("Capacity", ByteFormat.string(volume.totalBytes))
-                    stat("Used", ByteFormat.string(volume.usedBytes))
-                    stat("Available", ByteFormat.string(volume.availableBytes))
-                    stat("Development", ByteFormat.string(summary.developmentBytes),
-                         tint: .accentColor)
-                }
-            }
-        }
-    }
-
-    private func reclaimCard(summary: StorageSummary, model: OverviewViewModel) -> some View {
-        Card {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Potential cleanup").font(.headline).foregroundStyle(.secondary)
-                Text(ByteFormat.string(summary.potentialCleanupBytes))
-                    .font(.system(size: 40, weight: .bold, design: .rounded))
-                    .contentTransition(.numericText())
-                    .animation(.smooth, value: summary.potentialCleanupBytes)
-                Text("Caches that tools rebuild or re-download automatically.")
-                    .font(.callout).foregroundStyle(.secondary)
-                if summary.reviewRequiredBytes > 0 {
-                    Divider().padding(.vertical, 4)
-                    SegmentedBar(segments: [
-                        (.accentColor, Double(summary.potentialCleanupBytes)),
-                        (.orange, Double(summary.reviewRequiredBytes))
-                    ])
-                    HStack(spacing: 14) {
-                        Label("Safe caches", systemImage: "circle.fill")
-                            .font(.caption2).foregroundStyle(Color.accentColor)
-                        Label("Needs review", systemImage: "circle.fill")
-                            .font(.caption2).foregroundStyle(.orange)
-                    }
-                    stat("Needs your review", ByteFormat.string(summary.reviewRequiredBytes))
-                    Text("Archives, simulators, models and Docker data are never counted as safe to remove.")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-            }
-        }
-    }
-
-    private func breakdownCard(summary: StorageSummary, model: OverviewViewModel) -> some View {
-        let maxCatBytes = max(summary.categoryTotals.map(\.bytes).max() ?? 1, 1)
-        return Card {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    Text("Development storage").font(.headline)
+                    CardEyebrow("Disk Capacity")
+                    Spacer()
+                    Text(volume.name)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                HStack(spacing: 24) {
+                    CapacityRing(usedFraction: Double(volume.usedBytes) / total,
+                                 devFraction: Double(summary.developmentBytes) / total)
+                        .frame(width: 128, height: 128)
+                    VStack(alignment: .leading, spacing: 8) {
+                        statRow("Total", ByteFormat.string(volume.totalBytes), dot: nil)
+                        statRow("Used", ByteFormat.string(volume.usedBytes), dot: .secondary)
+                        statRow("Available", ByteFormat.string(volume.availableBytes), dot: .secondary.opacity(0.45))
+                        HStack {
+                            Circle().fill(Color.accentColor).frame(width: 7, height: 7)
+                            Text("Development").fontWeight(.medium).foregroundStyle(Color.accentColor)
+                            Spacer(minLength: 12)
+                            Text(ByteFormat.string(summary.developmentBytes))
+                                .monospacedDigit().fontWeight(.semibold)
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 8))
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+        }
+    }
+
+    private func reclaimCard(summary: StorageSummary) -> some View {
+        Card {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    CardEyebrow("Potential Cleanup")
+                    Spacer()
+                    if summary.potentialCleanupBytes > 0 {
+                        Button("Review in Smart Scan ›") { onNavigate(.smartScan) }
+                            .buttonStyle(.plain)
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(Color.accentColor)
+                    }
+                }
+                Text(ByteFormat.string(summary.potentialCleanupBytes))
+                    .font(.system(size: 36, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+                    .animation(.smooth, value: summary.potentialCleanupBytes)
+                Text("Caches that tools rebuild automatically")
+                    .font(.callout).foregroundStyle(.secondary)
+
+                if summary.potentialCleanupBytes > 0 || summary.reviewRequiredBytes > 0 {
+                    SegmentedBar(segments: [
+                        (.green, Double(summary.potentialCleanupBytes)),
+                        (.orange, Double(summary.reviewRequiredBytes))
+                    ])
+                    .padding(.top, 2)
+
+                    HStack(alignment: .top, spacing: 16) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(spacing: 6) {
+                                Circle().fill(.green).frame(width: 7, height: 7)
+                                Text("Safe caches").font(.caption.weight(.medium))
+                                Spacer()
+                                Text(ByteFormat.string(summary.potentialCleanupBytes))
+                                    .font(.caption.monospacedDigit().weight(.semibold))
+                            }
+                            Text("Moved to Trash, rebuilt on next build")
+                                .font(.caption2).foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(spacing: 6) {
+                                Circle().fill(.orange).frame(width: 7, height: 7)
+                                Text("Needs review").font(.caption.weight(.medium))
+                                Spacer()
+                                Text(ByteFormat.string(summary.reviewRequiredBytes))
+                                    .font(.caption.monospacedDigit().weight(.semibold))
+                            }
+                            Text("Archives, Simulators, Docker, AI models")
+                                .font(.caption2).foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+            }
+        }
+    }
+
+    private func breakdownCard(volume: VolumeInfo, summary: StorageSummary, model: OverviewViewModel) -> some View {
+        let maxCatBytes = max(summary.categoryTotals.map(\.bytes).max() ?? 1, 1)
+        let activeLocations = summary.usages.filter { $0.bytes > 0 }.count
+        return Card {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Development storage").font(.headline)
+                        if !summary.usages.isEmpty {
+                            Text("\(ByteFormat.string(summary.developmentBytes)) across \(activeLocations) locations · hover a slice, click a category to open its cleaner")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
                     Spacer()
                     if !summary.usages.isEmpty {
                         Picker("View", selection: $breakdownStyle) {
@@ -128,7 +195,7 @@ struct OverviewView: View {
                         }
                         .pickerStyle(.segmented)
                         .labelsHidden()
-                        .frame(width: 170)
+                        .frame(width: 160)
                     }
                 }
                 if summary.usages.isEmpty {
@@ -137,7 +204,7 @@ struct OverviewView: View {
                 } else {
                     switch breakdownStyle {
                     case .sunburst:
-                        StorageSunburstView(summary: summary) { category in
+                        StorageSunburstView(summary: summary, totalDiskBytes: volume.totalBytes) { category in
                             if let route = route(for: category) { onNavigate(route) }
                         }
                         .padding(.vertical, 4)
@@ -149,22 +216,21 @@ struct OverviewView: View {
                             categoryRow(total, usages: summary.usages, maxCategoryBytes: maxCatBytes)
                         }
                     }
-                    if summary.hasAccessErrors {
-                        HStack {
-                            Label("Some folders couldn't be fully read, so sizes may be underreported. Full Disk Access can help.",
-                                  systemImage: "lock.shield")
-                                .font(.caption).foregroundStyle(.orange)
-                            Spacer()
-                            if environment.settings.fullDiskAccessStatus != .granted {
-                                Button("Grant Access…") {
-                                    NSWorkspace.shared.open(environment.settings.fullDiskAccessSettingsURL)
-                                }
-                                .controlSize(.small)
-                            }
-                        }
-                    }
                 }
             }
+        }
+    }
+
+    private var accessBanner: some View {
+        WarningBanner(
+            symbol: "lock.shield",
+            title: "Some folders are hidden from DevSweep.",
+            detail: "Grant Full Disk Access to include protected locations like ~/Library/Containers and Docker data."
+        ) {
+            Button("Grant Access…") {
+                NSWorkspace.shared.open(environment.settings.fullDiskAccessSettingsURL)
+            }
+            .controlSize(.small)
         }
     }
 
@@ -209,12 +275,16 @@ struct OverviewView: View {
         }
     }
 
-    private func stat(_ label: String, _ value: String, tint: Color = .primary) -> some View {
-        HStack {
+    private func statRow(_ label: String, _ value: String, dot: Color?) -> some View {
+        HStack(spacing: 6) {
+            if let dot {
+                Circle().fill(dot).frame(width: 6, height: 6)
+            }
             Text(label).foregroundStyle(.secondary)
-            Spacer(minLength: 16)
-            Text(value).monospacedDigit().fontWeight(.medium).foregroundStyle(tint)
+            Spacer(minLength: 12)
+            Text(value).monospacedDigit().fontWeight(.medium)
         }
-        .frame(maxWidth: 260)
+        .font(.callout)
+        .padding(.horizontal, 4)
     }
 }

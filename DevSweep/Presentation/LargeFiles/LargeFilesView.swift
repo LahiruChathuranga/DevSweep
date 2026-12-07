@@ -224,6 +224,17 @@ struct LargeFilesView: View {
                     Text("No matching files.")
                         .foregroundStyle(.secondary)
                 } else {
+                    HStack(spacing: 10) {
+                        CardEyebrow("Name")
+                        Spacer()
+                        CardEyebrow("Kind").frame(width: 82, alignment: .center)
+                        CardEyebrow("Modified").frame(width: 82, alignment: .trailing)
+                        Spacer().frame(width: 64)
+                        CardEyebrow("Size").frame(width: 72, alignment: .trailing)
+                        Spacer().frame(width: 20)
+                    }
+                    .padding(.bottom, 2)
+                    Divider()
                     ForEach(model.filteredItems) { item in
                         let kind = LargeFileKind.kind(for: item.url)
                         HStack(spacing: 10) {

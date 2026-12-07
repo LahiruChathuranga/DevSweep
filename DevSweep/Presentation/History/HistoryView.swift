@@ -21,14 +21,18 @@ struct HistoryView: View {
                                        description: Text("Cleanups you run will be charted and listed here."))
             } else {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 20) {
-                        header
+                    VStack(alignment: .leading, spacing: 18) {
+                        header(model.records)
                         kpiStrip(model)
-                        timelineCard(model.records)
-                        categoryCard(model.records)
+                        HStack(alignment: .top, spacing: 16) {
+                            timelineCard(model.records)
+                                .frame(maxWidth: .infinity)
+                            categoryCard(model.records)
+                                .frame(width: 290)
+                        }
                         runsCard(model.records)
                     }
-                    .padding(28)
+                    .padding(24)
                 }
             }
         }
@@ -47,36 +51,59 @@ struct HistoryView: View {
         .task { await model.load() }
     }
 
-    private var header: some View {
+    private func header(_ records: [CleanupRecord]) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Cleanup History")
-                .font(.system(size: 30, weight: .bold, design: .rounded))
-            Text("Space recovered across all confirmed cleanups.")
-                .foregroundStyle(.secondary)
+                .font(.system(size: 28, weight: .bold, design: .rounded))
+            if let earliest = records.map(\.date).min() {
+                Text("Since \(earliest.formatted(date: .long, time: .omitted))")
+                    .foregroundStyle(.secondary)
+            }
         }
     }
 
     private func kpiStrip(_ model: HistoryViewModel) -> some View {
         let largest = HistoryChartData.largestCleanupBytes(from: model.records)
-        return HStack(spacing: 16) {
-            kpiCard(title: "Total Recovered", value: ByteFormat.string(model.totalBytes),
-                    symbol: "arrow.down.circle.fill", color: .accentColor)
-            kpiCard(title: "Cleanups Run", value: "\(model.records.count)",
-                    symbol: "checkmark.circle.fill", color: .green)
-            kpiCard(title: "Largest Cleanup", value: ByteFormat.string(largest),
-                    symbol: "flame.fill", color: .orange)
-        }
-    }
+        let largestRecord = model.records.max { $0.bytesRecovered < $1.bytesRecovered }
+        let diskSubtitle: String = {
+            if let total = environment.overview.volume?.totalBytes, total > 0 {
+                let pct = Int((Double(model.totalBytes) / Double(total) * 100).rounded())
+                return "About \(pct)% of this disk"
+            }
+            return "Across all confirmed cleanups"
+        }()
 
-    private func kpiCard(title: String, value: String, symbol: String, color: Color) -> some View {
-        Card {
-            VStack(alignment: .leading, spacing: 6) {
-                Label(title, systemImage: symbol)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(color)
-                Text(value)
-                    .font(.system(size: 26, weight: .bold, design: .rounded))
-                    .monospacedDigit()
+        return HStack(spacing: 14) {
+            Card(padding: 16) {
+                VStack(alignment: .leading, spacing: 6) {
+                    CardEyebrow("Total Recovered")
+                    Text(ByteFormat.string(model.totalBytes))
+                        .font(.system(size: 28, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(.green)
+                    Text(diskSubtitle)
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Card(padding: 16) {
+                VStack(alignment: .leading, spacing: 6) {
+                    CardEyebrow("Cleanups Run")
+                    Text("\(model.records.count)")
+                        .font(.system(size: 28, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                    Text("\(model.records.reduce(0) { $0 + $1.itemCount }) items cleaned")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Card(padding: 16) {
+                VStack(alignment: .leading, spacing: 6) {
+                    CardEyebrow("Largest Cleanup")
+                    Text(ByteFormat.string(largest))
+                        .font(.system(size: 28, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                    Text(largestRecord.map { "\($0.date.formatted(.dateTime.month().day())) · \($0.itemCount) items" } ?? "—")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             }
         }
     }
@@ -95,7 +122,7 @@ struct HistoryView: View {
                         }
                         .pickerStyle(.segmented)
                         .labelsHidden()
-                        .frame(width: 200)
+                        .frame(width: 190)
                     }
 
                     Chart(points) { point in
@@ -136,7 +163,7 @@ struct HistoryView: View {
                             }
                         }
                     }
-                    .frame(height: 180)
+                    .frame(height: 190)
                 }
             }
         }
@@ -145,15 +172,33 @@ struct HistoryView: View {
     @ViewBuilder
     private func categoryCard(_ records: [CleanupRecord]) -> some View {
         let totals = HistoryChartData.categoryTotals(from: records)
+        let maxBytes = max(totals.map(\.bytes).max() ?? 1, 1)
         if !totals.isEmpty {
-            let entries = totals.map { total in
-                RankedBarEntry(id: total.id, label: total.name, bytes: total.bytes,
-                               color: color(forCategoryName: total.name))
-            }
             Card {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 12) {
                     Text("Recovered by category").font(.headline)
-                    RankedBarChart(entries: entries)
+                    ForEach(totals) { total in
+                        let tint = color(forCategoryName: total.name)
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack(spacing: 6) {
+                                Circle().fill(tint).frame(width: 7, height: 7)
+                                Text(total.name).font(.caption.weight(.medium))
+                                Spacer()
+                                Text(ByteFormat.string(total.bytes))
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                            }
+                            GeometryReader { proxy in
+                                ZStack(alignment: .leading) {
+                                    Capsule().fill(Color.secondary.opacity(0.12))
+                                    Capsule()
+                                        .fill(tint)
+                                        .frame(width: max(4, proxy.size.width * Double(total.bytes) / Double(maxBytes)))
+                                }
+                            }
+                            .frame(height: 6)
+                        }
+                    }
                 }
             }
         }
@@ -163,34 +208,58 @@ struct HistoryView: View {
         let maxBytes = max(records.map(\.bytesRecovered).max() ?? 1, 1)
         return Card {
             VStack(alignment: .leading, spacing: 10) {
-                Text("Cleanup log").font(.headline)
+                HStack {
+                    Text("Cleanup log").font(.headline)
+                    Spacer()
+                    Text("Items went to the Trash unless marked permanent")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 Divider()
                 ForEach(records) { record in
                     DisclosureGroup {
                         VStack(alignment: .leading, spacing: 4) {
                             ForEach(record.paths, id: \.self) { path in
-                                Text((path as NSString).abbreviatingWithTildeInPath)
-                                    .font(.caption).foregroundStyle(.secondary)
-                                    .lineLimit(1).truncationMode(.middle)
+                                HStack(spacing: 6) {
+                                    Image(systemName: "trash")
+                                        .font(.caption2).foregroundStyle(.tertiary)
+                                    Text((path as NSString).abbreviatingWithTildeInPath)
+                                        .font(.system(.caption, design: .monospaced))
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1).truncationMode(.middle)
+                                }
                             }
                         }
-                        .padding(.top, 4)
+                        .padding(.top, 6)
                     } label: {
-                        HStack(spacing: 10) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(record.categoryNames.joined(separator: ", "))
-                                Text(record.date.formatted(date: .abbreviated, time: .shortened))
-                                    .font(.caption).foregroundStyle(.secondary)
+                        HStack(spacing: 12) {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(record.date.formatted(date: .abbreviated, time: .omitted))
+                                    .fontWeight(.medium)
+                                Text(record.date.formatted(date: .omitted, time: .shortened))
+                                    .font(.caption2).foregroundStyle(.secondary)
                             }
+                            .frame(width: 96, alignment: .leading)
+
+                            HStack(spacing: 6) {
+                                ForEach(record.categoryNames, id: \.self) { name in
+                                    let tint = color(forCategoryName: name)
+                                    HStack(spacing: 4) {
+                                        Circle().fill(tint).frame(width: 6, height: 6)
+                                        Text(name).font(.caption2.weight(.medium))
+                                    }
+                                    .padding(.horizontal, 7).padding(.vertical, 2)
+                                    .background(Color.secondary.opacity(0.12), in: Capsule())
+                                }
+                            }
+
                             Spacer()
+                            Text("\(record.itemCount) items" + (record.failedCount > 0 ? " · \(record.failedCount) failed" : ""))
+                                .font(.caption).foregroundStyle(.secondary)
                             ProportionalRowBar(fraction: Double(record.bytesRecovered) / Double(maxBytes),
-                                               color: .accentColor)
-                            VStack(alignment: .trailing, spacing: 2) {
-                                Text(ByteFormat.string(record.bytesRecovered)).monospacedDigit()
-                                Text("\(record.itemCount) items" + (record.failedCount > 0 ? " · \(record.failedCount) failed" : ""))
-                                    .font(.caption).foregroundStyle(.secondary)
-                            }
-                            .frame(width: 96, alignment: .trailing)
+                                               color: .green)
+                            Text(ByteFormat.string(record.bytesRecovered))
+                                .monospacedDigit().fontWeight(.semibold)
+                                .frame(width: 72, alignment: .trailing)
                         }
                     }
                     if record.id != records.last?.id { Divider() }

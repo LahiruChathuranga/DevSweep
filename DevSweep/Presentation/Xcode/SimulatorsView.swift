@@ -16,8 +16,12 @@ struct SimulatorsView: View {
                     case .ready, .deleting, .done:
                         if model.phase == .done { resultCard }
                         storageSummaryCard
-                        devicesCard
+                        WarningBanner(
+                            title: "Simulator deletion is permanent.",
+                            detail: "DevSweep removes simulators with xcrun simctl delete — they can't be restored from the Trash."
+                        )
                         runtimesCard
+                        devicesCard
                     }
                 }
                 .padding(28)
@@ -85,8 +89,8 @@ struct SimulatorsView: View {
                         Button("Select \(model.unavailableDevices.count) unavailable") { model.selectUnavailable() }
                     }
                 }
-                Label("Deleting a simulator removes its apps and data permanently. It cannot be restored from the Trash.",
-                      systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
+                Label("Devices marked Unavailable have missing runtimes and are usually safe to remove.",
+                      systemImage: "info.circle").font(.caption).foregroundStyle(.secondary)
                 Divider()
                 ForEach(model.devices) { device in row(device, maxBytes: maxBytes) }
             }
@@ -126,34 +130,36 @@ struct SimulatorsView: View {
     }
 
     private var runtimesCard: some View {
-        Card {
+        let columns = [GridItem(.flexible(), spacing: 18), GridItem(.flexible(), spacing: 18)]
+        return Card {
             VStack(alignment: .leading, spacing: 10) {
-                Text("Installed runtimes").font(.headline)
+                HStack {
+                    Text("Installed runtimes · \(model.runtimes.count)").font(.headline)
+                    Spacer()
+                    Text("\(ByteFormat.string(model.runtimeBytes)) · remove in Xcode ▸ Settings ▸ Components")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 if let message = model.runtimeError {
                     Text(message).foregroundStyle(.secondary)
                 } else if model.runtimes.isEmpty {
                     Text("No downloaded runtimes found.").foregroundStyle(.secondary)
                 } else {
-                    Text("\(ByteFormat.string(model.runtimeBytes)) in total. Shown for information; remove them in Xcode ▸ Settings ▸ Components.")
-                        .font(.caption).foregroundStyle(.secondary)
                     Divider()
                     let maxRuntimeBytes = max(model.runtimes.map(\.sizeBytes).max() ?? 1, 1)
-                    ForEach(model.runtimes) { runtime in
-                        HStack(spacing: 10) {
-                            VStack(alignment: .leading, spacing: 2) {
+                    LazyVGrid(columns: columns, alignment: .leading, spacing: 10) {
+                        ForEach(model.runtimes) { runtime in
+                            HStack(spacing: 8) {
                                 Text(runtime.displayName)
-                                Text("Version \(runtime.version) (\(runtime.build))")
-                                    .font(.caption).foregroundStyle(.secondary)
+                                    .font(.callout.weight(.medium))
+                                    .lineLimit(1)
+                                Spacer(minLength: 4)
+                                ProportionalRowBar(fraction: Double(runtime.sizeBytes) / Double(maxRuntimeBytes),
+                                                   color: .cyan)
+                                Text(ByteFormat.string(runtime.sizeBytes))
+                                    .font(.callout.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                                    .frame(width: 64, alignment: .trailing)
                             }
-                            Spacer()
-                            if let date = runtime.lastUsedAt {
-                                Text("Used " + date.formatted(.relative(presentation: .named)))
-                                    .font(.caption).foregroundStyle(.secondary)
-                            }
-                            ProportionalRowBar(fraction: Double(runtime.sizeBytes) / Double(maxRuntimeBytes),
-                                               color: .indigo)
-                            Text(ByteFormat.string(runtime.sizeBytes)).monospacedDigit().foregroundStyle(.secondary)
-                                .frame(width: 72, alignment: .trailing)
                         }
                     }
                 }
@@ -164,20 +170,26 @@ struct SimulatorsView: View {
     private var bottomBar: some View {
         HStack(spacing: 14) {
             SelectionImpactBar(selectedBytes: model.selectedBytes, totalBytes: model.totalDeviceBytes, tint: .red)
-            Text(model.selection.isEmpty ? "Nothing selected"
-                 : "\(model.selectedDevices.count) simulators · \(ByteFormat.string(model.selectedBytes))")
+            Text(model.selection.isEmpty
+                 ? "0 devices · 0 B selected · permanent, not moved to Trash"
+                 : "\(model.selectedDevices.count) devices · \(ByteFormat.string(model.selectedBytes)) selected · permanent")
+                .font(.callout.monospacedDigit())
                 .foregroundStyle(.secondary)
             Spacer()
+            if !model.selection.isEmpty, model.phase != .deleting {
+                Button("Clear") { model.clearSelection() }
+            }
             if model.phase == .deleting {
                 ProgressView().controlSize(.small)
             } else {
-                Button("Review & Delete…") { model.requestDelete() }
+                Button("Delete Simulators…") { model.requestDelete() }
                     .buttonStyle(.borderedProminent).tint(.red)
                     .disabled(model.selection.isEmpty)
             }
         }
-        .padding(.horizontal, 28).padding(.vertical, 14)
+        .padding(.horizontal, 24).padding(.vertical, 12)
         .background(.bar)
+        .overlay(alignment: .top) { Divider() }
     }
 }
 

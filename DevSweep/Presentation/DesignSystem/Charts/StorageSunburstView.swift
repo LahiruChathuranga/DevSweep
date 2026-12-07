@@ -5,6 +5,7 @@ import DevSweepKit
 /// inner ring = StorageCategory, outer ring = individual locations.
 struct StorageSunburstView: View {
     let summary: StorageSummary
+    var totalDiskBytes: Int64? = nil
     var onSelectCategory: ((StorageCategory) -> Void)?
 
     @State private var hoveredID: String?
@@ -30,14 +31,20 @@ struct StorageSunburstView: View {
         return slices.first { $0.id == hoveredID }
     }
 
+    private var devPercentOfDisk: String? {
+        guard let totalDiskBytes, totalDiskBytes > 0 else { return nil }
+        let pct = Double(summary.developmentBytes) / Double(totalDiskBytes) * 100
+        return String(format: "%.1f%% of disk", pct)
+    }
+
     var body: some View {
         HStack(alignment: .center, spacing: 28) {
             GeometryReader { proxy in
                 let size = min(proxy.size.width, proxy.size.height)
                 let center = CGPoint(x: proxy.size.width / 2, y: proxy.size.height / 2)
-                let innerR0 = size * 0.24
+                let innerR0 = size * 0.25
                 let innerR1 = size * 0.38
-                let outerR0 = size * 0.395
+                let outerR0 = size * 0.39
                 let outerR1 = size * 0.49
 
                 ZStack {
@@ -73,15 +80,17 @@ struct StorageSunburstView: View {
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                         } else {
-                            Text("Dev Storage")
+                            Text("Development")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                             Text(ByteFormat.string(summary.developmentBytes))
                                 .font(.system(.title3, design: .rounded, weight: .bold))
                                 .monospacedDigit()
-                            Text("Hover or click")
-                                .font(.caption2)
-                                .foregroundStyle(.tertiary)
+                            if let pct = devPercentOfDisk {
+                                Text(pct)
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
                         }
                     }
                     .frame(width: innerR0 * 1.75)
@@ -107,34 +116,55 @@ struct StorageSunburstView: View {
                     }
                 }
             }
-            .frame(width: 280, height: 280)
+            .frame(width: 268, height: 268)
 
-            // Interactive legend
-            VStack(alignment: .leading, spacing: 8) {
+            // Interactive legend with sub-locations and % share
+            VStack(alignment: .leading, spacing: 6) {
+                let totalDev = max(Double(summary.developmentBytes), 1)
                 ForEach(summary.categoryTotals) { total in
                     let isHighlighted = hoveredSlice?.categoryID == total.category.rawValue
+                    let subNames = summary.usages
+                        .filter { $0.location.category == total.category && $0.bytes > 0 }
+                        .sorted { $0.bytes > $1.bytes }
+                        .prefix(3)
+                        .map(\.location.name)
+                        .joined(separator: " · ")
+                    let pct = Double(total.bytes) / totalDev * 100
+
                     Button {
                         onSelectCategory?(total.category)
                     } label: {
-                        HStack(spacing: 8) {
-                            Circle().fill(total.category.color).frame(width: 10, height: 10)
-                            Text(total.category.displayName)
-                                .fontWeight(isHighlighted ? .semibold : .regular)
+                        HStack(spacing: 10) {
+                            Circle().fill(total.category.color).frame(width: 9, height: 9)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(total.category.displayName)
+                                    .fontWeight(isHighlighted ? .semibold : .medium)
+                                if !subNames.isEmpty {
+                                    Text(subNames)
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                }
+                            }
                             Spacer()
                             Text(ByteFormat.string(total.bytes))
                                 .monospacedDigit()
+                                .font(.callout.weight(.medium))
+                            Text(String(format: "%.1f%%", pct))
+                                .monospacedDigit()
+                                .font(.caption)
                                 .foregroundStyle(.secondary)
-                            if let route = routeFor(total.category) {
+                                .frame(width: 44, alignment: .trailing)
+                            if routeFor(total.category) != nil {
                                 Image(systemName: "chevron.right")
                                     .font(.caption2)
                                     .foregroundStyle(.tertiary)
-                                    .help("Open \(route.title)")
                             }
                         }
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
                         .background(isHighlighted ? total.category.color.opacity(0.12) : .clear,
-                                    in: RoundedRectangle(cornerRadius: 6))
+                                    in: RoundedRectangle(cornerRadius: 8))
                     }
                     .buttonStyle(.plain)
                     .onHover { hovering in
@@ -153,7 +183,7 @@ struct StorageSunburstView: View {
     private func opacityFor(slice: SunburstSlice, isHovered: Bool, isRelated: Bool) -> Double {
         if isHovered { return 1.0 }
         if hoveredID != nil && !isRelated { return slice.ring == 0 ? 0.35 : 0.22 }
-        return slice.ring == 0 ? 0.88 : 0.58
+        return slice.ring == 0 ? 0.90 : 0.62
     }
 
     private func routeFor(_ category: StorageCategory) -> AppRoute? {

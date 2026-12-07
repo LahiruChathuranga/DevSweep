@@ -10,6 +10,7 @@ struct SmartScanView: View {
         ("lock", "Archives, simulators, Docker and AI models are never offered here."),
         ("folder.badge.minus", "Your project source files are never touched.")
     ]
+    @State private var collapsedGroups: Set<String> = []
 
     var body: some View {
         VStack(spacing: 0) {
@@ -39,12 +40,18 @@ struct SmartScanView: View {
         }
         .navigationTitle(title)
         .toolbar {
+            if !model.selection.isEmpty {
+                ToolbarItem {
+                    Button("Clear") { model.clearSelection() }
+                        .disabled(model.phase == .cleaning)
+                }
+            }
             ToolbarItem {
                 Button {
                     model.phase == .scanning ? model.cancelScan() : model.startScan()
                 } label: {
-                    Label(model.phase == .scanning ? "Stop" : "Scan",
-                          systemImage: model.phase == .scanning ? "stop.fill" : "sparkle.magnifyingglass")
+                    Label(model.phase == .scanning ? "Stop" : "Rescan",
+                          systemImage: model.phase == .scanning ? "stop.fill" : "arrow.clockwise")
                 }
                 .disabled(model.phase == .cleaning)
             }
@@ -140,29 +147,47 @@ struct SmartScanView: View {
 
     private func groupList(_ model: SmartScanViewModel) -> some View {
         let maxGroupBytes = max(model.groups.map(\.bytes).max() ?? 1, 1)
-        return VStack(spacing: 14) {
+        return VStack(spacing: 12) {
             ForEach(model.groups) { group in
                 let maxItemBytes = max(group.items.map(\.bytes).max() ?? 1, 1)
-                Card {
+                let isExpanded = !collapsedGroups.contains(group.id)
+                let isSafe = group.location.reclaimClass == .regenerable
+                Card(padding: 16) {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack(spacing: 10) {
+                            if group.location.itemMode == .children {
+                                Button {
+                                    if isExpanded { collapsedGroups.insert(group.id) }
+                                    else { collapsedGroups.remove(group.id) }
+                                } label: {
+                                    Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(.secondary)
+                                        .frame(width: 14)
+                                }
+                                .buttonStyle(.plain)
+                            }
                             Toggle(isOn: Binding(get: { model.isGroupFullySelected(group) },
                                                  set: { model.setGroup(group, selected: $0) })) {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    HStack {
-                                        Circle().fill(group.location.category.color).frame(width: 10, height: 10)
-                                        Text(group.location.name).font(.headline)
-                                    }
-                                    Text(group.location.summary).font(.caption).foregroundStyle(.secondary)
+                                HStack(spacing: 8) {
+                                    Circle().fill(group.location.category.color).frame(width: 9, height: 9)
+                                    Text(group.location.name).font(.headline)
+                                    Text("\(group.items.count) \(group.items.count == 1 ? "item" : "items")")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                    Text(isSafe ? "Safe · Trash" : "Review")
+                                        .font(.caption2.weight(.semibold))
+                                        .padding(.horizontal, 6).padding(.vertical, 2)
+                                        .background((isSafe ? Color.green : Color.orange).opacity(0.14), in: Capsule())
+                                        .foregroundStyle(isSafe ? .green : .orange)
                                 }
                             }
                             Spacer()
                             ProportionalRowBar(fraction: Double(group.bytes) / Double(maxGroupBytes),
                                                color: group.location.category.color)
-                            Text(ByteFormat.string(group.bytes)).monospacedDigit().fontWeight(.medium)
+                            Text(ByteFormat.string(group.bytes)).monospacedDigit().fontWeight(.semibold)
                                 .frame(width: 72, alignment: .trailing)
                         }
-                        if group.location.itemMode == .children {
+                        if group.location.itemMode == .children, isExpanded {
                             Divider()
                             ForEach(group.items.prefix(50)) { item in
                                 itemRow(item, model: model, maxBytes: maxItemBytes,
@@ -185,22 +210,21 @@ struct SmartScanView: View {
             Toggle(isOn: Binding(get: { model.isSelected(item) }, set: { _ in model.toggle(item) })) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(item.title).lineLimit(1).truncationMode(.middle)
-                    if item.isProjectArtifact {
-                        Text((item.url.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath)
-                            .font(.caption2).foregroundStyle(.secondary)
-                            .lineLimit(1).truncationMode(.middle)
-                    }
+                    Text((item.url.path as NSString).abbreviatingWithTildeInPath)
+                        .font(.system(.caption2, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1).truncationMode(.middle)
                 }
             }
             Spacer()
-            if item.isProjectArtifact,
-               let bucket = StalenessBucket.classify(lastActivity: item.modificationDate),
-               bucket != .active {
-                Text(bucket.label)
+            if item.isProjectArtifact, let date = item.modificationDate,
+               let bucket = StalenessBucket.classify(lastActivity: date) {
+                let days = max(0, Int(Date().timeIntervalSince(date) / 86_400))
+                Text(bucket == .active ? "Active" : "\(days)d idle")
                     .font(.caption2.weight(.semibold))
-                    .padding(.horizontal, 6).padding(.vertical, 2)
-                    .background(bucket.color.opacity(0.15), in: Capsule())
-                    .foregroundStyle(bucket.color)
+                    .padding(.horizontal, 7).padding(.vertical, 2)
+                    .background((bucket == .active ? Color.secondary : bucket.color).opacity(0.15), in: Capsule())
+                    .foregroundStyle(bucket == .active ? Color.secondary : bucket.color)
             } else if let date = item.modificationDate {
                 Text(date.formatted(.relative(presentation: .named))).font(.caption).foregroundStyle(.secondary)
             }
@@ -215,11 +239,15 @@ struct SmartScanView: View {
     }
 
     private func bottomBar(_ model: SmartScanViewModel) -> some View {
-        HStack(spacing: 14) {
-            SelectionImpactBar(selectedBytes: model.selectedBytes, totalBytes: model.totalBytes)
-            Text(model.selection.isEmpty ? "Nothing selected"
-                 : "\(model.selectedItems.count) items · \(ByteFormat.string(model.selectedBytes))")
-                .foregroundStyle(.secondary)
+        HStack(spacing: 16) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text(model.selection.isEmpty
+                     ? "0 items · 0 B selected of \(ByteFormat.string(model.totalBytes))"
+                     : "\(model.selectedItems.count) items · \(ByteFormat.string(model.selectedBytes)) selected of \(ByteFormat.string(model.totalBytes))")
+                    .font(.callout.monospacedDigit())
+                    .foregroundStyle(model.selection.isEmpty ? .secondary : .primary)
+                SelectionImpactBar(selectedBytes: model.selectedBytes, totalBytes: model.totalBytes, tint: .green)
+            }
             Spacer()
             if model.phase == .cleaning {
                 ProgressView().controlSize(.small)
@@ -229,8 +257,9 @@ struct SmartScanView: View {
                     .disabled(model.selection.isEmpty)
             }
         }
-        .padding(.horizontal, 28).padding(.vertical, 14)
+        .padding(.horizontal, 24).padding(.vertical, 12)
         .background(.bar)
+        .overlay(alignment: .top) { Divider() }
     }
 }
 
@@ -240,28 +269,76 @@ struct ConfirmationSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Move \(model.selectedItems.count) items to the Trash?")
-                .font(.title2.weight(.semibold))
-            Text("\(ByteFormat.string(model.selectedBytes)) will be freed once the Trash is emptied. You can restore anything from the Trash with Put Back.")
-                .foregroundStyle(.secondary)
-            ForEach(model.confirmationWarnings, id: \.self) { warning in
-                Label(warning, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(.orange)
-            }
-            List(model.selectedItems) { item in
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("\(item.locationName) · \(item.title)").lineLimit(1)
-                        Text(abbreviated(item.url)).font(.caption).foregroundStyle(.secondary)
-                            .lineLimit(1).truncationMode(.middle)
-                    }
-                    Spacer()
-                    Text(ByteFormat.string(item.bytes)).monospacedDigit().foregroundStyle(.secondary)
-                    Button {
-                        NSWorkspace.shared.activateFileViewerSelecting([item.url])
-                    } label: { Image(systemName: "magnifyingglass") }.buttonStyle(.borderless)
+            HStack(alignment: .top, spacing: 14) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 10)
+                        .fill(Color.secondary.opacity(0.14))
+                        .frame(width: 40, height: 40)
+                    Image(systemName: "trash")
+                        .font(.title3)
+                        .foregroundStyle(.secondary)
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Move \(model.selectedItems.count) items to the Trash?")
+                        .font(.title3.weight(.semibold))
+                    Text("\(ByteFormat.string(model.selectedBytes)) will be freed when you empty the Trash.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
                 }
             }
-            .frame(minHeight: 220)
+
+            ForEach(model.confirmationWarnings, id: \.self) { warning in
+                WarningBanner(title: "Warning:", detail: warning)
+            }
+
+            VStack(spacing: 0) {
+                HStack {
+                    CardEyebrow("\(model.selectedItems.count) items")
+                    Spacer()
+                    CardEyebrow("Size")
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(Color.secondary.opacity(0.08))
+                Divider()
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(model.selectedItems) { item in
+                            HStack(spacing: 10) {
+                                Circle().fill(item.category.color).frame(width: 7, height: 7)
+                                Text(abbreviated(item.url))
+                                    .font(.system(.caption, design: .monospaced))
+                                    .lineLimit(1).truncationMode(.middle)
+                                Spacer()
+                                Text(ByteFormat.string(item.bytes))
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                                Button {
+                                    NSWorkspace.shared.activateFileViewerSelecting([item.url])
+                                } label: { Image(systemName: "magnifyingglass").font(.caption) }
+                                    .buttonStyle(.borderless)
+                                    .help("Reveal in Finder")
+                            }
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 7)
+                            if item.id != model.selectedItems.last?.id { Divider() }
+                        }
+                    }
+                }
+                .frame(minHeight: 190, maxHeight: 260)
+            }
+            .background(.background.secondary, in: RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.primary.opacity(0.08), lineWidth: 1))
+
+            HStack(spacing: 6) {
+                Image(systemName: "arrow.uturn.backward")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.green)
+                Text("You can restore anything from the Trash with Put Back.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel) { model.cancelConfirmation() }
@@ -272,7 +349,7 @@ struct ConfirmationSheet: View {
             }
         }
         .padding(24)
-        .frame(width: 600)
+        .frame(width: 580)
     }
 
     private func abbreviated(_ url: URL) -> String {

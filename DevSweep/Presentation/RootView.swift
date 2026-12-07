@@ -12,11 +12,25 @@ struct RootView: View {
             }
             .navigationSplitViewColumnWidth(min: 190, ideal: 210, max: 260)
             .safeAreaInset(edge: .top) {
-                Text("DevSweep")
-                    .font(.system(.title3, design: .rounded, weight: .bold))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 16)
-                    .padding(.top, 4)
+                HStack(spacing: 8) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 6)
+                            .fill(Color.accentColor)
+                            .frame(width: 22, height: 22)
+                        Image(systemName: "sparkles")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(.white)
+                    }
+                    Text("DevSweep")
+                        .font(.system(.title3, design: .rounded, weight: .bold))
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16)
+                .padding(.top, 6)
+                .padding(.bottom, 4)
+            }
+            .safeAreaInset(edge: .bottom) {
+                sidebarDiskFooter
             }
         } detail: {
             switch selection ?? .overview {
@@ -40,6 +54,37 @@ struct RootView: View {
         }
         .sheet(isPresented: Bindable(environment.settings).isOnboardingPresented) {
             OnboardingView(model: environment.settings)
+        }
+    }
+
+    @ViewBuilder
+    private var sidebarDiskFooter: some View {
+        if let volume = environment.overview.volume {
+            let usedFraction = Double(volume.usedBytes) / Double(max(volume.totalBytes, 1))
+            VStack(alignment: .leading, spacing: 6) {
+                Divider()
+                HStack {
+                    Text(volume.name)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                    Spacer()
+                    Text("\(ByteFormat.string(volume.availableBytes)) free")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+                GeometryReader { proxy in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Color.secondary.opacity(0.18))
+                        Capsule()
+                            .fill(Color.secondary.opacity(0.65))
+                            .frame(width: max(4, proxy.size.width * min(1, max(0, usedFraction))))
+                    }
+                }
+                .frame(height: 4)
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 12)
         }
     }
 }
