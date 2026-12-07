@@ -153,7 +153,14 @@ struct SmartScanView: View {
     private func itemRow(_ item: CleanupItem, model: SmartScanViewModel) -> some View {
         HStack {
             Toggle(isOn: Binding(get: { model.isSelected(item) }, set: { _ in model.toggle(item) })) {
-                Text(item.displayName).lineLimit(1).truncationMode(.middle)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(item.title).lineLimit(1).truncationMode(.middle)
+                    if item.isProjectArtifact {
+                        Text((item.url.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath)
+                            .font(.caption2).foregroundStyle(.secondary)
+                            .lineLimit(1).truncationMode(.middle)
+                    }
+                }
             }
             Spacer()
             if let date = item.modificationDate {
@@ -202,7 +209,7 @@ struct ConfirmationSheet: View {
             List(model.selectedItems) { item in
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("\(item.locationName) · \(item.displayName)").lineLimit(1)
+                        Text("\(item.locationName) · \(item.title)").lineLimit(1)
                         Text(abbreviated(item.url)).font(.caption).foregroundStyle(.secondary)
                             .lineLimit(1).truncationMode(.middle)
                     }

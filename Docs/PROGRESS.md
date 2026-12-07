@@ -81,3 +81,22 @@ Xcode Cleaner: simulators via allow-listed `xcrun simctl`, archives with an expl
 - No real `simctl delete` or Archive trashing has been run on real data.
 - Runtime deletion is not implemented (it is about 52 GB here, so likely the highest-value Xcode item). It needs `simctl runtime delete`, and its behaviour on cryptex-mounted runtimes must be tested on a throwaway runtime first.
 - Watch Device Support folder does not exist on this machine, so only the empty case was exercised on real data.
+
+## Phase 2, Week 4: Developer Tools & Large Files (2026-12-07)
+
+### Built
+- **Validation & scan composition**: extracted `CleanupValidating` protocol, `CompositeValidator`, `CompositeScanEngine`, and shared `PathSafety` helpers.
+- **Scan roots**: `ScanRootValidator` (blocks `/`, home itself, `~/Library`, non-directories, and system folders; allows subfolders of home and external volumes) and `UserDefaultsScanRootsStore` with automatic re-validation on read.
+- **Project artifact scanner & guard**: `ProjectArtifactRules` (`node_modules`, `.next`, `Pods`, Flutter `build`/`.dart_tool`, Gradle `build`/`.gradle`, SwiftPM `.build`, Python `.venv`/`venv`), `ProjectArtifactScanner` (marker-verified, never descends into matched artifacts, skips `.git`, `Library`, and app/library packages), and `ProjectArtifactGuard` (re-checks marker file, configured roots, symlinks, and forbidden ancestors right before Trash removal).
+- **Large files scanner & guard**: `LargeFileKind` (extension classification including video, audio, image, archive, disk image, document, developer, AI models), `LargeFileSettings` (thread-safe size threshold), `LargeFileScanner` (skips hidden files/folders, `~/Library`, `node_modules`, and packages; fixed symlinked-`Library` path resolution mismatch), and `LargeFileGuard` (regular files only, never directories/symlinks/hidden/Library/packages/`node_modules`).
+- **UI**:
+  - **Developer Tools** (`DevToolsView`, `DevToolsViewModel`): combines regenerable global toolchain caches (npm, Yarn, CocoaPods, Gradle, Pub, pip) with marker-verified project artifacts, plus a Project Folders bar to add/remove roots with inline validation errors. Project artifact rows display the project folder name and abbreviated path.
+  - **Large Files** (`LargeFilesView`, `LargeFilesViewModel`): configurable minimum size threshold (50 MB – 1 GB), file-kind filter chips, Reveal in Finder, nothing preselected, and Trash-only cleanup via the shared confirmation sheet.
+
+### Tests
+- Package (`swift test`): 111 tests in 17 suites pass (added `ScanRoots`, `ProjectArtifactScanner and Guard`, and `LargeFileScanner and Guard` suites).
+- App (`xcodebuild test`): 35 tests in 8 suites pass (added `DevToolsViewModel` and `LargeFilesViewModel` suites).
+
+### Not verified yet
+- Developer Tools and Large Files screens have not been visually inspected in a running window yet, and no real project artifact or large file has been trashed on real user data (only sandbox fixtures and fakes).
+- Full Disk Access detection, onboarding, settings, and licensing remain for Week 5.

@@ -12,15 +12,20 @@
 		11DB41BD3D9EFCEE3B276CDE /* SmartScanViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 382680D5797E303BA70F69DE /* SmartScanViewModelTests.swift */; };
 		12750AA6FDF4BB2354037668 /* SimulatorsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B80EFFCD33ECE78CF7AA34B0 /* SimulatorsViewModel.swift */; };
 		16581E0AFEEC209AD0CACABF /* AppEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9ACF25356B0A9219EE971851 /* AppEnvironment.swift */; };
+		1D79130D69E3EC321BFA3B8E /* LargeFilesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05215DABD2F2550120C80263 /* LargeFilesView.swift */; };
 		2E23C8E1B94CEEE5472F6DC8 /* AppRoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = 471C5A6DBFE5C75F16A971D1 /* AppRoute.swift */; };
 		48379794C151F83686E41C3A /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 358C98A3F940CD638C3A0714 /* HistoryView.swift */; };
+		4A6D4A9D1CF099DC29BC14EA /* DevToolsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A2AEC1016577D98193A2DB7 /* DevToolsView.swift */; };
 		52CADBE543C9E762950204B6 /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC1AB5BB695C3CB46A5078F1 /* Components.swift */; };
+		55A4539A8C53B39F86DD7747 /* LargeFilesViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D8AD724F43FBAC1A7DD58FB /* LargeFilesViewModel.swift */; };
 		645161E1F4E57B526E65B99C /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AFBC74E836A4A7477D132FD /* RootView.swift */; };
+		6BDBE8E93929FE20C067E4CE /* DevToolsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 377822C36AE11A746F88C189 /* DevToolsViewModel.swift */; };
 		6C2A5945F611EFE93C3A4FDD /* XcodeCleanerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 231C03E863E3194499A6FF5A /* XcodeCleanerView.swift */; };
 		780E8A566D7B51FA1EDAA17F /* HistoryViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3F0A8736154D3CE65C7FAA1 /* HistoryViewModel.swift */; };
 		7FF733C4791FCA3A5FEC1CFD /* SimulatorsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC78C1EAE34CA2951B94BC28 /* SimulatorsView.swift */; };
 		905C502A7C7CF4571E183CA8 /* OverviewViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DF01DB0BD1596E5CDC030C2 /* OverviewViewModel.swift */; };
 		926D1E5B909C45C2269800BB /* DevSweepKit in Frameworks */ = {isa = PBXBuildFile; productRef = 0A257346186AAA3EC8BBD4FD /* DevSweepKit */; };
+		959DF98C4CEB4DE1DBA8EAE8 /* DevToolsAndLargeFilesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F78FCE1E30AD2B7816651D2F /* DevToolsAndLargeFilesTests.swift */; };
 		B8628E6B296E1D4DCA242233 /* XcodeViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC37A0E740DA0B11348AD48D /* XcodeViewModelTests.swift */; };
 		C398DE3B732779EF681CE443 /* SmartScanViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A2FFA8894E9048AFFC75996 /* SmartScanViewModel.swift */; };
 		C6121E8C2EBF2920948BF6C0 /* SmartScanView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06B583096CCC86A2F929F9BA /* SmartScanView.swift */; };
@@ -38,13 +43,16 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		05215DABD2F2550120C80263 /* LargeFilesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LargeFilesView.swift; sourceTree = "<group>"; };
 		06B583096CCC86A2F929F9BA /* SmartScanView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmartScanView.swift; sourceTree = "<group>"; };
 		1A65F1043661D9AA9E109C74 /* DevSweep.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = DevSweep.entitlements; sourceTree = "<group>"; };
+		1D8AD724F43FBAC1A7DD58FB /* LargeFilesViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LargeFilesViewModel.swift; sourceTree = "<group>"; };
 		1F1828F387D7C9E2FDE324F7 /* DevSweepKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = DevSweepKit; path = Packages/DevSweepKit; sourceTree = SOURCE_ROOT; };
 		231C03E863E3194499A6FF5A /* XcodeCleanerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XcodeCleanerView.swift; sourceTree = "<group>"; };
 		26F9678AF916D9F6319E1ECC /* OverviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverviewView.swift; sourceTree = "<group>"; };
 		2DF01DB0BD1596E5CDC030C2 /* OverviewViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverviewViewModel.swift; sourceTree = "<group>"; };
 		358C98A3F940CD638C3A0714 /* HistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryView.swift; sourceTree = "<group>"; };
+		377822C36AE11A746F88C189 /* DevToolsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DevToolsViewModel.swift; sourceTree = "<group>"; };
 		382680D5797E303BA70F69DE /* SmartScanViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmartScanViewModelTests.swift; sourceTree = "<group>"; };
 		3B73D2D0576303489C02E3BB /* DevSweepApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DevSweepApp.swift; sourceTree = "<group>"; };
 		471C5A6DBFE5C75F16A971D1 /* AppRoute.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppRoute.swift; sourceTree = "<group>"; };
@@ -52,12 +60,14 @@
 		6A8970E81405DF81AAC2EE8E /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		758EA072365A6366C3980DC1 /* DevSweepTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = DevSweepTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		82E2DBAD97A8A01E34D4A99E /* OverviewViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverviewViewModelTests.swift; sourceTree = "<group>"; };
+		8A2AEC1016577D98193A2DB7 /* DevToolsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DevToolsView.swift; sourceTree = "<group>"; };
 		8AFBC74E836A4A7477D132FD /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		9ACF25356B0A9219EE971851 /* AppEnvironment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppEnvironment.swift; sourceTree = "<group>"; };
 		A3F0A8736154D3CE65C7FAA1 /* HistoryViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryViewModel.swift; sourceTree = "<group>"; };
 		B80EFFCD33ECE78CF7AA34B0 /* SimulatorsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SimulatorsViewModel.swift; sourceTree = "<group>"; };
 		DC37A0E740DA0B11348AD48D /* XcodeViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XcodeViewModelTests.swift; sourceTree = "<group>"; };
 		EC1AB5BB695C3CB46A5078F1 /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
+		F78FCE1E30AD2B7816651D2F /* DevToolsAndLargeFilesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DevToolsAndLargeFilesTests.swift; sourceTree = "<group>"; };
 		FC78C1EAE34CA2951B94BC28 /* SimulatorsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SimulatorsView.swift; sourceTree = "<group>"; };
 		FCFA17BD43D986BC17B1DF23 /* DevSweep.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DevSweep.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -85,6 +95,15 @@
 			path = DevSweep;
 			sourceTree = "<group>";
 		};
+		3DC002EEE96984A7657FF513 /* LargeFiles */ = {
+			isa = PBXGroup;
+			children = (
+				05215DABD2F2550120C80263 /* LargeFilesView.swift */,
+				1D8AD724F43FBAC1A7DD58FB /* LargeFilesViewModel.swift */,
+			);
+			path = LargeFiles;
+			sourceTree = "<group>";
+		};
 		4A03B5A74A85F9C65E80961C /* App */ = {
 			isa = PBXGroup;
 			children = (
@@ -100,7 +119,9 @@
 			children = (
 				8AFBC74E836A4A7477D132FD /* RootView.swift */,
 				CB97A87E14C35AD13660C777 /* DesignSystem */,
+				F445F8E6B6AE1320DB677716 /* DevTools */,
 				86D9CBC2FEB55C991E203D9F /* History */,
+				3DC002EEE96984A7657FF513 /* LargeFiles */,
 				A3A226114F17D6E1F45B3E24 /* Overview */,
 				57ED7065474AA3D00E3AFD28 /* SmartScan */,
 				9F6C2CB27999400B40B87C67 /* Xcode */,
@@ -120,6 +141,7 @@
 		65DC821DA8C1C8CC91FB2535 /* DevSweepTests */ = {
 			isa = PBXGroup;
 			children = (
+				F78FCE1E30AD2B7816651D2F /* DevToolsAndLargeFilesTests.swift */,
 				82E2DBAD97A8A01E34D4A99E /* OverviewViewModelTests.swift */,
 				382680D5797E303BA70F69DE /* SmartScanViewModelTests.swift */,
 				DC37A0E740DA0B11348AD48D /* XcodeViewModelTests.swift */,
@@ -188,6 +210,15 @@
 				A66CAE323266B658F46FC987 /* Packages */,
 				89F7C44E048171DEE6B2503B /* Products */,
 			);
+			sourceTree = "<group>";
+		};
+		F445F8E6B6AE1320DB677716 /* DevTools */ = {
+			isa = PBXGroup;
+			children = (
+				8A2AEC1016577D98193A2DB7 /* DevToolsView.swift */,
+				377822C36AE11A746F88C189 /* DevToolsViewModel.swift */,
+			);
+			path = DevTools;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -279,8 +310,12 @@
 				2E23C8E1B94CEEE5472F6DC8 /* AppRoute.swift in Sources */,
 				52CADBE543C9E762950204B6 /* Components.swift in Sources */,
 				0C5B33B3BBBE5E54D4D42DCE /* DevSweepApp.swift in Sources */,
+				4A6D4A9D1CF099DC29BC14EA /* DevToolsView.swift in Sources */,
+				6BDBE8E93929FE20C067E4CE /* DevToolsViewModel.swift in Sources */,
 				48379794C151F83686E41C3A /* HistoryView.swift in Sources */,
 				780E8A566D7B51FA1EDAA17F /* HistoryViewModel.swift in Sources */,
+				1D79130D69E3EC321BFA3B8E /* LargeFilesView.swift in Sources */,
+				55A4539A8C53B39F86DD7747 /* LargeFilesViewModel.swift in Sources */,
 				EAC6EA1F6AC5821F02F1CBD9 /* OverviewView.swift in Sources */,
 				905C502A7C7CF4571E183CA8 /* OverviewViewModel.swift in Sources */,
 				645161E1F4E57B526E65B99C /* RootView.swift in Sources */,
@@ -296,6 +331,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				959DF98C4CEB4DE1DBA8EAE8 /* DevToolsAndLargeFilesTests.swift in Sources */,
 				0269274BDAB520E862E2A7FD /* OverviewViewModelTests.swift in Sources */,
 				11DB41BD3D9EFCEE3B276CDE /* SmartScanViewModelTests.swift in Sources */,
 				B8628E6B296E1D4DCA242233 /* XcodeViewModelTests.swift in Sources */,

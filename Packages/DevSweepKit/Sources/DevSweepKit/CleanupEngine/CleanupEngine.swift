@@ -26,11 +26,11 @@ public protocol CleanupExecuting: Sendable {
 
 /// Executes user-confirmed plans. Separate from scanning: it never discovers anything.
 public struct CleanupEngine: CleanupExecuting {
-    private let safetyGuard: SafetyGuard
+    private let safetyGuard: any CleanupValidating
     private let trasher: any Trashing
     private let now: @Sendable () -> Date
 
-    public init(safetyGuard: SafetyGuard,
+    public init(safetyGuard: any CleanupValidating,
                 trasher: any Trashing = FileManagerTrasher(),
                 now: @escaping @Sendable () -> Date = { Date() }) {
         self.safetyGuard = safetyGuard

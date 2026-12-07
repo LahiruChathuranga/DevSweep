@@ -12,6 +12,8 @@ final class AppEnvironment {
     let history: HistoryViewModel
     let xcodeScan: SmartScanViewModel
     let simulators: SimulatorsViewModel
+    let devTools: DevToolsViewModel
+    let largeFiles: LargeFilesViewModel
 
     init(storageAnalytics: any StorageAnalyzing,
          scanEngine: any ScanEngine,
@@ -20,7 +22,13 @@ final class AppEnvironment {
          xcodeScanEngine: any ScanEngine,
          xcodeCleanupEngine: any CleanupExecuting,
          simulatorService: any SimulatorServicing,
-         xcodeMonitor: any XcodeProcessMonitoring) {
+         xcodeMonitor: any XcodeProcessMonitoring,
+         devToolsScanEngine: any ScanEngine,
+         devToolsCleanupEngine: any CleanupExecuting,
+         scanRootsStore: any ScanRootsStoring,
+         largeFilesScanEngine: any ScanEngine,
+         largeFilesCleanupEngine: any CleanupExecuting,
+         largeFileSettings: LargeFileSettings) {
         self.storageAnalytics = storageAnalytics
         self.overview = OverviewViewModel(analytics: storageAnalytics)
         self.smartScan = SmartScanViewModel(scanEngine: scanEngine, cleanupEngine: cleanupEngine,
@@ -29,6 +37,13 @@ final class AppEnvironment {
         self.xcodeScan = SmartScanViewModel(scanEngine: xcodeScanEngine, cleanupEngine: xcodeCleanupEngine,
                                             history: historyStore, xcodeMonitor: xcodeMonitor)
         self.simulators = SimulatorsViewModel(service: simulatorService, history: historyStore)
+        let devToolsScan = SmartScanViewModel(scanEngine: devToolsScanEngine, cleanupEngine: devToolsCleanupEngine,
+                                              history: historyStore)
+        self.devTools = DevToolsViewModel(scan: devToolsScan, rootsStore: scanRootsStore)
+        let largeFilesScan = SmartScanViewModel(scanEngine: largeFilesScanEngine,
+                                                cleanupEngine: largeFilesCleanupEngine,
+                                                history: historyStore)
+        self.largeFiles = LargeFilesViewModel(scan: largeFilesScan, settings: largeFileSettings)
     }
 
     static func live() -> AppEnvironment {
@@ -42,6 +57,25 @@ final class AppEnvironment {
         }
         let xcodeLocations = DevLocationCatalog.all.filter { $0.category == .xcode }
         let allowed: Set<ReclaimClass> = [.regenerable, .reviewRequired]
+
+        let rootsStore = UserDefaultsScanRootsStore(home: home)
+        let devToolCategories: Set<StorageCategory> = [.node, .mobile, .python]
+        let devToolLocations = DevLocationCatalog.all.filter {
+            devToolCategories.contains($0.category) && $0.reclaimClass == .regenerable
+        }
+        let devToolsScanEngine = CompositeScanEngine([
+            SmartScanService(homeDirectory: home, locations: devToolLocations),
+            ProjectArtifactScanner(rootsProvider: { rootsStore.roots() })
+        ])
+        let devToolsCleanupEngine = CleanupEngine(safetyGuard: CompositeValidator([
+            SafetyGuard(homeDirectory: home, locations: devToolLocations),
+            ProjectArtifactGuard(home: home, rootsProvider: { rootsStore.roots() })
+        ]))
+
+        let largeFileSettings = LargeFileSettings()
+        let largeFilesScanEngine = LargeFileScanner(home: home, settings: largeFileSettings)
+        let largeFilesCleanupEngine = CleanupEngine(safetyGuard: LargeFileGuard(rootsProvider: { [home] }))
+
         return AppEnvironment(
             storageAnalytics: StorageAnalyticsService(),
             scanEngine: SmartScanService(),
@@ -52,6 +86,12 @@ final class AppEnvironment {
                                                                        locations: xcodeLocations,
                                                                        allowedClasses: allowed)),
             simulatorService: SimulatorService(),
-            xcodeMonitor: NSWorkspaceXcodeMonitor())
+            xcodeMonitor: NSWorkspaceXcodeMonitor(),
+            devToolsScanEngine: devToolsScanEngine,
+            devToolsCleanupEngine: devToolsCleanupEngine,
+            scanRootsStore: rootsStore,
+            largeFilesScanEngine: largeFilesScanEngine,
+            largeFilesCleanupEngine: largeFilesCleanupEngine,
+            largeFileSettings: largeFileSettings)
     }
 }

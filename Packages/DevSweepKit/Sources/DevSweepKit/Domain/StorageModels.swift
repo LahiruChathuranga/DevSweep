@@ -9,6 +9,7 @@ public enum StorageCategory: String, CaseIterable, Sendable, Identifiable {
     case python
     case docker
     case aiModels
+    case largeFiles
 
     public var id: String { rawValue }
 
@@ -21,6 +22,7 @@ public enum StorageCategory: String, CaseIterable, Sendable, Identifiable {
         case .python: "Python"
         case .docker: "Docker"
         case .aiModels: "AI Models"
+        case .largeFiles: "Large Files"
         }
     }
 }

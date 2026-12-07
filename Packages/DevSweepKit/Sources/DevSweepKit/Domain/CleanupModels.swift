@@ -24,6 +24,14 @@ public struct CleanupItem: Sendable, Identifiable, Equatable, Hashable {
     }
 
     public var displayName: String { url.lastPathComponent }
+
+    /// Project artifacts (node_modules, build...) are identified by the project folder.
+    public var isProjectArtifact: Bool { locationID.hasPrefix("project.") }
+
+    /// Name to show in lists: the project folder for project artifacts, otherwise the file/folder name.
+    public var title: String {
+        isProjectArtifact ? url.deletingLastPathComponent().lastPathComponent : displayName
+    }
 }
 
 /// Explicit user confirmation for a specific set of items.

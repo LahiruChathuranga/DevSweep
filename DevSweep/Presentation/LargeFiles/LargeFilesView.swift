@@ -1,0 +1,235 @@
+import SwiftUI
+import AppKit
+import DevSweepKit
+
+struct LargeFilesView: View {
+    @Bindable var model: LargeFilesViewModel
+
+    var body: some View {
+        VStack(spacing: 0) {
+            controlsBar
+            Divider()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    header
+                    switch model.scan.phase {
+                    case .idle:
+                        intro
+                    case .done:
+                        resultCard
+                        if !model.allItems.isEmpty { fileList }
+                    default:
+                        fileList
+                    }
+                }
+                .padding(28)
+            }
+            if model.scan.phase == .ready || model.scan.phase == .cleaning { bottomBar }
+        }
+        .navigationTitle("Large Files")
+        .toolbar {
+            ToolbarItem {
+                Button {
+                    model.scan.phase == .scanning ? model.scan.cancelScan() : model.scan.startScan()
+                } label: {
+                    Label(model.scan.phase == .scanning ? "Stop" : "Scan",
+                          systemImage: model.scan.phase == .scanning ? "stop.fill" : "doc.text.magnifyingglass")
+                }
+                .disabled(model.scan.phase == .cleaning)
+            }
+        }
+        .sheet(isPresented: Bindable(model.scan).isConfirmationPresented) {
+            ConfirmationSheet(model: model.scan)
+        }
+    }
+
+    private var controlsBar: some View {
+        HStack(spacing: 14) {
+            HStack(spacing: 6) {
+                Text("Minimum size:")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                Picker("Minimum size", selection: Binding(
+                    get: { model.minimumBytes },
+                    set: { model.setThreshold($0) }
+                )) {
+                    ForEach(LargeFilesViewModel.thresholdOptions, id: \.bytes) { option in
+                        Text(option.label).tag(option.bytes)
+                    }
+                }
+                .labelsHidden()
+                .frame(width: 110)
+                .disabled(model.scan.phase == .scanning || model.scan.phase == .cleaning)
+            }
+
+            if !model.availableKinds.isEmpty {
+                Divider().frame(height: 18)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        kindChip(title: "All", isSelected: model.selectedKind == nil) {
+                            model.selectedKind = nil
+                        }
+                        ForEach(model.availableKinds) { kind in
+                            kindChip(title: kind.displayName, isSelected: model.selectedKind == kind) {
+                                model.selectedKind = kind
+                            }
+                        }
+                    }
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 28)
+        .padding(.vertical, 10)
+        .background(.background.secondary)
+    }
+
+    private func kindChip(title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
+        Button(title, action: action)
+            .buttonStyle(.plain)
+            .font(.caption.weight(isSelected ? .semibold : .regular))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(isSelected ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.12),
+                        in: Capsule())
+            .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(headerTitle).font(.system(size: 30, weight: .bold, design: .rounded))
+            Text(headerSubtitle).foregroundStyle(.secondary)
+            if model.scan.phase == .scanning { ProgressView().controlSize(.small).padding(.top, 4) }
+        }
+    }
+
+    private var headerTitle: String {
+        switch model.scan.phase {
+        case .idle: "Find your largest files."
+        case .scanning: "Scanning home folder…"
+        case .ready:
+            model.filteredItems.isEmpty
+                ? "No files above \(ByteFormat.string(model.minimumBytes))."
+                : "\(ByteFormat.string(model.filteredBytes)) across \(model.filteredItems.count) files."
+        case .cleaning: "Moving to Trash…"
+        case .done: "Done."
+        }
+    }
+
+    private var headerSubtitle: String {
+        switch model.scan.phase {
+        case .idle: "Scans your home folder while skipping Library, hidden folders, app bundles and node_modules."
+        case .scanning: "Looking for files of \(ByteFormat.string(model.minimumBytes)) or larger."
+        case .ready: "Nothing is preselected. Reveal files in Finder to inspect them before moving to Trash."
+        case .cleaning: "\(model.scan.cleanupProgress.done) of \(model.scan.cleanupProgress.total)"
+        case .done: "Removed files are in the Trash until you empty it."
+        }
+    }
+
+    private var intro: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 10) {
+                Label("Finds large videos, disk images, archives, AI models and downloads.",
+                      systemImage: "doc.badge.ellipsis")
+                Label("System folders, ~/Library, app packages and hidden files are never touched.",
+                      systemImage: "checkmark.shield")
+                Label("Every file moves to the Trash so you can restore it with Put Back.",
+                      systemImage: "arrow.uturn.backward")
+                Button("Start Scan") { model.scan.startScan() }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .padding(.top, 6)
+            }
+        }
+    }
+
+    private var resultCard: some View {
+        Card {
+            if let report = model.scan.lastReport {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("\(ByteFormat.string(report.bytesRecovered)) moved to Trash")
+                        .font(.title2.weight(.semibold))
+                    Text("\(report.trashedCount) files")
+                    if report.failedCount + report.rejectedCount > 0 {
+                        Label("\(report.failedCount + report.rejectedCount) items were skipped or failed and were left untouched.",
+                              systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                    }
+                    if let message = model.scan.historyError {
+                        Label(message, systemImage: "clock.badge.exclamationmark").foregroundStyle(.orange)
+                    }
+                    Button("Continue") { model.scan.dismissResult() }.padding(.top, 4)
+                }
+            }
+        }
+    }
+
+    private var fileList: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 8) {
+                if model.filteredItems.isEmpty && model.scan.phase != .scanning {
+                    Text("No matching files.")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(model.filteredItems) { item in
+                        HStack(spacing: 10) {
+                            Toggle(isOn: Binding(
+                                get: { model.scan.isSelected(item) },
+                                set: { _ in model.scan.toggle(item) }
+                            )) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(item.displayName).lineLimit(1).truncationMode(.middle)
+                                    Text((item.url.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath)
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                        .truncationMode(.middle)
+                                }
+                            }
+                            Spacer()
+                            Text(item.locationName)
+                                .font(.caption2)
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 2)
+                                .background(.quaternary, in: Capsule())
+                            if let date = item.modificationDate {
+                                Text(date.formatted(.relative(presentation: .named)))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Text(ByteFormat.string(item.bytes))
+                                .monospacedDigit()
+                                .fontWeight(.medium)
+                            Button {
+                                NSWorkspace.shared.activateFileViewerSelecting([item.url])
+                            } label: { Image(systemName: "magnifyingglass") }
+                                .buttonStyle(.borderless)
+                                .help("Reveal in Finder")
+                        }
+                        if item.id != model.filteredItems.last?.id { Divider() }
+                    }
+                }
+            }
+        }
+        .disabled(model.scan.phase == .cleaning)
+    }
+
+    private var bottomBar: some View {
+        HStack {
+            Text(model.scan.selection.isEmpty
+                 ? "Nothing selected"
+                 : "\(model.scan.selectedItems.count) files · \(ByteFormat.string(model.scan.selectedBytes))")
+                .foregroundStyle(.secondary)
+            Spacer()
+            if model.scan.phase == .cleaning {
+                ProgressView().controlSize(.small)
+            } else {
+                Button("Review & Clean…") { model.scan.requestCleanup() }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(model.scan.selection.isEmpty)
+            }
+        }
+        .padding(.horizontal, 28)
+        .padding(.vertical, 14)
+        .background(.bar)
+    }
+}

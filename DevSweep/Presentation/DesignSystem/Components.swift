@@ -11,6 +11,7 @@ extension StorageCategory {
         case .python: .yellow
         case .docker: .indigo
         case .aiModels: .pink
+        case .largeFiles: .purple
         }
     }
 }

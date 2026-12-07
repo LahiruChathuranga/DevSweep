@@ -26,6 +26,10 @@ struct RootView: View {
                 SmartScanView(model: environment.smartScan)
             case .xcode:
                 XcodeCleanerView()
+            case .developerTools:
+                DevToolsView(model: environment.devTools)
+            case .largeFiles:
+                LargeFilesView(model: environment.largeFiles)
             case .history:
                 HistoryView()
             case let route:
