@@ -5,6 +5,7 @@ struct RootView: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.colorScheme) private var systemScheme
     @State private var selection: AppRoute = .overview
+    @State private var xcodeTab: XcodeCleanerView.Tab = .files
     @State private var isSidebarVisible = true
     @State private var sidebarFilter = ""
     @State private var appearance: StudioAppearance = .system
@@ -37,6 +38,7 @@ struct RootView: View {
             .padding(.bottom, 10)
         }
         .background(StudioPalette.canvas(effectiveScheme).ignoresSafeArea())
+        .background(StudioWindowConfigurator())
         .preferredColorScheme(appearance.colorScheme)
         .animation(.smooth(duration: 0.22), value: isSidebarVisible)
         .sheet(isPresented: Bindable(environment.settings).isOnboardingPresented) {
@@ -161,7 +163,38 @@ struct RootView: View {
         case .largeFiles:
             scanPill(model: environment.largeFiles.scan)
         case .xcode:
-            scanPill(model: environment.xcodeScan)
+            if xcodeTab == .simulators {
+                HStack(spacing: 6) {
+                    Button {
+                        Task { await environment.simulators.load() }
+                    } label: {
+                        GlassPill(tint: .accentColor) {
+                            HStack(spacing: 6) {
+                                Image(systemName: "arrow.clockwise").font(.caption)
+                                Text("Refresh").font(.callout.weight(.semibold))
+                            }
+                            .foregroundStyle(.white)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(environment.simulators.phase == .loading || environment.simulators.phase == .deleting)
+
+                    if !environment.simulators.selection.isEmpty {
+                        Button {
+                            environment.simulators.clearSelection()
+                        } label: {
+                            GlassPill {
+                                Text("Clear (\(environment.simulators.selection.count))")
+                                    .font(.caption.weight(.medium))
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(environment.simulators.phase == .deleting)
+                    }
+                }
+            } else {
+                scanPill(model: environment.xcodeScan)
+            }
         case .history:
             Button {
                 Task { await environment.history.load() }
@@ -398,7 +431,7 @@ struct RootView: View {
         case .smartScan:
             SmartScanView(model: environment.smartScan)
         case .xcode:
-            XcodeCleanerView()
+            XcodeCleanerView(tab: $xcodeTab)
         case .developerTools:
             DevToolsView(model: environment.devTools)
         case .largeFiles:

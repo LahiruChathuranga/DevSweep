@@ -2,7 +2,7 @@ import SwiftUI
 
 struct XcodeCleanerView: View {
     @Environment(AppEnvironment.self) private var environment
-    @State private var tab: Tab = .files
+    @Binding var tab: Tab
 
     enum Tab: String, CaseIterable, Identifiable {
         case files = "Build Files & Archives"
@@ -12,19 +12,25 @@ struct XcodeCleanerView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Picker("Section", selection: $tab) {
-                ForEach(Tab.allCases) { Text($0.rawValue).tag($0) }
+            StudioPaneHeader(
+                "Xcode Cleaner",
+                dotColor: tab == .files ? .blue : .cyan,
+                badge: headerBadge
+            ) {
+                Picker("Section", selection: $tab) {
+                    ForEach(Tab.allCases) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: 280)
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .frame(maxWidth: 420)
-            .padding(.top, 12)
 
             switch tab {
             case .files:
                 SmartScanView(
                     model: environment.xcodeScan,
                     title: "Xcode Cleaner",
+                    showPaneHeader: false,
                     introLines: [
                         ("hammer", "DerivedData, Device Support, Swift Package cache and old Archives."),
                         ("arrow.uturn.backward", "Everything here goes to the Trash, so you can put it back."),
@@ -34,6 +40,15 @@ struct XcodeCleanerView: View {
                 SimulatorsView(model: environment.simulators)
             }
         }
-        .navigationTitle("Xcode Cleaner")
+    }
+
+    private var headerBadge: String? {
+        switch tab {
+        case .files:
+            return environment.xcodeScan.totalBytes > 0 ? ByteFormat.string(environment.xcodeScan.totalBytes) : nil
+        case .simulators:
+            let total = environment.simulators.totalDeviceBytes + environment.simulators.runtimeBytes
+            return total > 0 ? ByteFormat.string(total) : nil
+        }
     }
 }

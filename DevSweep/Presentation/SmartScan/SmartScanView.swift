@@ -5,6 +5,7 @@ import DevSweepKit
 struct SmartScanView: View {
     @Bindable var model: SmartScanViewModel
     var title = "Smart Scan"
+    var showPaneHeader = true
     var introLines: [(symbol: String, text: String)] = [
         ("checkmark.shield", "Only caches that tools rebuild automatically are included."),
         ("lock", "Archives, simulators, Docker and AI models are never offered here."),
@@ -14,14 +15,16 @@ struct SmartScanView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            StudioPaneHeader(
-                title,
-                dotColor: model.phase == .scanning ? .accentColor : .green,
-                badge: model.totalBytes > 0 ? ByteFormat.string(model.totalBytes) : nil
-            ) {
-                Text("Safe · Trash recoverable")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+            if showPaneHeader {
+                StudioPaneHeader(
+                    title,
+                    dotColor: model.phase == .scanning ? .accentColor : .green,
+                    badge: model.totalBytes > 0 ? ByteFormat.string(model.totalBytes) : nil
+                ) {
+                    Text("Safe · Trash recoverable")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
             }
             if model.isXcodeRunning { xcodeBanner }
             ScrollView {

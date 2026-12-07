@@ -45,6 +45,13 @@ final class LargeFilesViewModel {
         filteredItems.reduce(0) { $0 + $1.bytes }
     }
 
+    func syncThreshold() {
+        let current = settings.minimumBytes
+        if current != minimumBytes {
+            minimumBytes = current
+        }
+    }
+
     func setThreshold(_ bytes: Int64) {
         guard bytes != minimumBytes else { return }
         minimumBytes = bytes

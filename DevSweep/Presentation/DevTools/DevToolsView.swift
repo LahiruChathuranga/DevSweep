@@ -7,18 +7,27 @@ struct DevToolsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            StudioPaneHeader(
+                "Developer Tools",
+                dotColor: model.scan.phase == .scanning ? .accentColor : .green,
+                badge: model.scan.totalBytes > 0 ? ByteFormat.string(model.scan.totalBytes) : "\(model.roots.count) folders"
+            ) {
+                Text("Global caches & project artifacts")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
             rootsBar
             Divider()
             SmartScanView(
                 model: model.scan,
                 title: "Developer Tools",
+                showPaneHeader: false,
                 introLines: [
                     ("wrench.and.screwdriver", "Scans global toolchain caches (npm, Yarn, CocoaPods, Gradle, Pub, pip) and project build folders."),
                     ("folder.badge.gearshape", "Only removes build/dependency folders whose project marker file is present (e.g. package.json, Podfile, Package.swift)."),
                     ("arrow.uturn.backward", "Everything moves to the Trash so you can restore it with Put Back.")
                 ])
         }
-        .navigationTitle("Developer Tools")
         .onAppear { model.refreshRoots() }
     }
 

@@ -40,6 +40,7 @@ struct LargeFilesView: View {
         .sheet(isPresented: Bindable(model.scan).isConfirmationPresented) {
             ConfirmationSheet(model: model.scan)
         }
+        .onAppear { model.syncThreshold() }
     }
 
     private var controlsBar: some View {

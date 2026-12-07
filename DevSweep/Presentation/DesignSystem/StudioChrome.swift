@@ -175,3 +175,24 @@ struct DotGridBackground: View {
         .allowsHitTesting(false)
     }
 }
+
+/// Enables smooth window dragging on the hidden-titlebar studio window.
+struct StudioWindowConfigurator: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        DispatchQueue.main.async {
+            if let window = view.window {
+                window.isMovableByWindowBackground = true
+                window.titlebarAppearsTransparent = true
+            }
+        }
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        if let window = nsView.window {
+            window.isMovableByWindowBackground = true
+            window.titlebarAppearsTransparent = true
+        }
+    }
+}

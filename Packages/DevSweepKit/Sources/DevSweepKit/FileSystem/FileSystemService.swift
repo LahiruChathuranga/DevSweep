@@ -66,8 +66,15 @@ public struct LocalFileSystemService: FileSystemService {
             return SizeResult(bytes: size, fileCount: 1, hadAccessErrors: false)
         }
 
-        // A class box so the error handler can record failures.
-        final class ErrorFlag: @unchecked Sendable { var value = false }
+        // Thread-safe flag box so the enumerator error handler can record failures.
+        final class ErrorFlag: @unchecked Sendable {
+            private let lock = NSLock()
+            private var _value = false
+            var value: Bool {
+                get { lock.withLock { _value } }
+                set { lock.withLock { _value = newValue } }
+            }
+        }
         let flag = ErrorFlag()
 
         guard let enumerator = FileManager.default.enumerator(

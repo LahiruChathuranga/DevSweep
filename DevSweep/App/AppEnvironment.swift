@@ -59,9 +59,12 @@ final class AppEnvironment {
         let store: any CleanupHistoryStoring
         if let persistent = try? SwiftDataCleanupHistoryStore.make() {
             store = persistent
+        } else if let inMemory = try? SwiftDataCleanupHistoryStore.make(inMemory: true) {
+            DevSweepLog.cleanup.error("Persistent history store unavailable; falling back to in-memory SwiftData")
+            store = inMemory
         } else {
-            DevSweepLog.cleanup.error("History store unavailable; falling back to in-memory")
-            store = (try? SwiftDataCleanupHistoryStore.make(inMemory: true))!
+            DevSweepLog.cleanup.error("SwiftData unavailable; falling back to plain in-memory history")
+            store = FallbackInMemoryHistoryStore()
         }
         let xcodeLocations = DevLocationCatalog.all.filter { $0.category == .xcode }
         let allowed: Set<ReclaimClass> = [.regenerable, .reviewRequired]
@@ -105,4 +108,26 @@ final class AppEnvironment {
             permissionChecker: LocalPermissionChecker(home: home),
             preferencesStore: preferencesStore)
     }
+}
+
+/// Zero-dependency fallback if SwiftData cannot initialize.
+private actor FallbackInMemoryHistoryStore: CleanupHistoryStoring {
+    private var items: [CleanupRecord] = []
+
+    func save(_ report: CleanupReport) async throws -> CleanupRecord? {
+        guard !report.removedItems.isEmpty || report.failedCount > 0 else { return nil }
+        let categories = Array(Set(report.removedItems.map { $0.category.displayName })).sorted()
+        let record = CleanupRecord(date: report.date,
+                                   categoryNames: categories,
+                                   itemCount: report.removedCount,
+                                   bytesRecovered: report.bytesRecovered,
+                                   failedCount: report.failedCount,
+                                   paths: report.removedItems.map { $0.url.path })
+        items.insert(record, at: 0)
+        return record
+    }
+
+    func records() async throws -> [CleanupRecord] { items }
+    func totalBytesRecovered() async throws -> Int64 { items.reduce(0) { $0 + $1.bytesRecovered } }
+    func clear() async throws { items = [] }
 }
