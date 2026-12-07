@@ -75,17 +75,20 @@ struct SegmentedBar: View {
 }
 
 struct Card<Content: View>: View {
+    @Environment(\.colorScheme) private var scheme
     var padding: CGFloat = 18
     @ViewBuilder var content: Content
     var body: some View {
         content
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.background.secondary, in: RoundedRectangle(cornerRadius: 12))
+            .background(StudioPalette.innerCard(scheme),
+                        in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 12)
-                    .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(StudioPalette.border(scheme), lineWidth: 1)
             )
+            .shadow(color: Color.black.opacity(scheme == .dark ? 0.16 : 0.04), radius: 5, y: 1)
     }
 }
 

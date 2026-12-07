@@ -14,6 +14,15 @@ struct SmartScanView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            StudioPaneHeader(
+                title,
+                dotColor: model.phase == .scanning ? .accentColor : .green,
+                badge: model.totalBytes > 0 ? ByteFormat.string(model.totalBytes) : nil
+            ) {
+                Text("Safe · Trash recoverable")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
             if model.isXcodeRunning { xcodeBanner }
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
@@ -34,27 +43,9 @@ struct SmartScanView: View {
                         groupList(model)
                     }
                 }
-                .padding(28)
+                .padding(22)
             }
             if model.phase == .ready || model.phase == .cleaning { bottomBar(model) }
-        }
-        .navigationTitle(title)
-        .toolbar {
-            if !model.selection.isEmpty {
-                ToolbarItem {
-                    Button("Clear") { model.clearSelection() }
-                        .disabled(model.phase == .cleaning)
-                }
-            }
-            ToolbarItem {
-                Button {
-                    model.phase == .scanning ? model.cancelScan() : model.startScan()
-                } label: {
-                    Label(model.phase == .scanning ? "Stop" : "Rescan",
-                          systemImage: model.phase == .scanning ? "stop.fill" : "arrow.clockwise")
-                }
-                .disabled(model.phase == .cleaning)
-            }
         }
         .sheet(isPresented: $model.isConfirmationPresented) {
             ConfirmationSheet(model: model)

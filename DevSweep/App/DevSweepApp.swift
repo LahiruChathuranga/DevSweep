@@ -9,9 +9,9 @@ struct DevSweepApp: App {
         WindowGroup {
             RootView()
                 .environment(environment)
-                .frame(minWidth: 1000, minHeight: 680)
+                .frame(minWidth: 1040, minHeight: 700)
         }
-        .windowToolbarStyle(.unified)
-        .defaultSize(width: 1120, height: 740)
+        .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: 1180, height: 760)
     }
 }

@@ -26,6 +26,7 @@
 		6C2A5945F611EFE93C3A4FDD /* XcodeCleanerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 231C03E863E3194499A6FF5A /* XcodeCleanerView.swift */; };
 		780E8A566D7B51FA1EDAA17F /* HistoryViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3F0A8736154D3CE65C7FAA1 /* HistoryViewModel.swift */; };
 		7FF733C4791FCA3A5FEC1CFD /* SimulatorsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC78C1EAE34CA2951B94BC28 /* SimulatorsView.swift */; };
+		8B3219BDB1EEC75F00350D2E /* StudioChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C20CF33E2C3B1ECF1DEA21A /* StudioChrome.swift */; };
 		905C502A7C7CF4571E183CA8 /* OverviewViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DF01DB0BD1596E5CDC030C2 /* OverviewViewModel.swift */; };
 		926D1E5B909C45C2269800BB /* DevSweepKit in Frameworks */ = {isa = PBXBuildFile; productRef = 0A257346186AAA3EC8BBD4FD /* DevSweepKit */; };
 		959DF98C4CEB4DE1DBA8EAE8 /* DevToolsAndLargeFilesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F78FCE1E30AD2B7816651D2F /* DevToolsAndLargeFilesTests.swift */; };
@@ -67,6 +68,7 @@
 		377822C36AE11A746F88C189 /* DevToolsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DevToolsViewModel.swift; sourceTree = "<group>"; };
 		382680D5797E303BA70F69DE /* SmartScanViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmartScanViewModelTests.swift; sourceTree = "<group>"; };
 		3B73D2D0576303489C02E3BB /* DevSweepApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DevSweepApp.swift; sourceTree = "<group>"; };
+		3C20CF33E2C3B1ECF1DEA21A /* StudioChrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudioChrome.swift; sourceTree = "<group>"; };
 		471C5A6DBFE5C75F16A971D1 /* AppRoute.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppRoute.swift; sourceTree = "<group>"; };
 		4803A0F9016E15898C16A26F /* StorageCharts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StorageCharts.swift; sourceTree = "<group>"; };
 		4A2FFA8894E9048AFFC75996 /* SmartScanViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmartScanViewModel.swift; sourceTree = "<group>"; };
@@ -238,6 +240,7 @@
 			isa = PBXGroup;
 			children = (
 				EC1AB5BB695C3CB46A5078F1 /* Components.swift */,
+				3C20CF33E2C3B1ECF1DEA21A /* StudioChrome.swift */,
 				F00B9B58745585DE340D8EB8 /* Charts */,
 			);
 			path = DesignSystem;
@@ -380,6 +383,7 @@
 				C398DE3B732779EF681CE443 /* SmartScanViewModel.swift in Sources */,
 				0FEAA38ECA0F2D64F13A36EF /* StorageCharts.swift in Sources */,
 				AEE4F0514EDC1F3EE72B9A6D /* StorageSunburstView.swift in Sources */,
+				8B3219BDB1EEC75F00350D2E /* StudioChrome.swift in Sources */,
 				9E53671587E8166AF6E04EEA /* SunburstLayout.swift in Sources */,
 				6C2A5945F611EFE93C3A4FDD /* XcodeCleanerView.swift in Sources */,
 			);

@@ -15,10 +15,23 @@ struct HistoryView: View {
 
     var body: some View {
         let model = environment.history
-        Group {
+        VStack(spacing: 0) {
+            StudioPaneHeader(
+                "Cleanup History",
+                dotColor: .green,
+                badge: model.records.isEmpty ? nil : ByteFormat.string(model.totalBytes)
+            ) {
+                if !model.records.isEmpty {
+                    Button("Clear History", role: .destructive) { confirmClear = true }
+                        .controlSize(.small)
+                }
+            }
             if model.records.isEmpty {
-                ContentUnavailableView("No cleanups yet", systemImage: "clock.arrow.circlepath",
-                                       description: Text("Cleanups you run will be charted and listed here."))
+                ZStack {
+                    DotGridBackground()
+                    ContentUnavailableView("No cleanups yet", systemImage: "clock.arrow.circlepath",
+                                           description: Text("Cleanups you run will be charted and listed here."))
+                }
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
@@ -32,15 +45,8 @@ struct HistoryView: View {
                         }
                         runsCard(model.records)
                     }
-                    .padding(24)
+                    .padding(22)
                 }
-            }
-        }
-        .navigationTitle("Cleanup History")
-        .toolbar {
-            ToolbarItem {
-                Button("Clear History", role: .destructive) { confirmClear = true }
-                    .disabled(model.records.isEmpty)
             }
         }
         .confirmationDialog("Clear cleanup history?", isPresented: $confirmClear) {

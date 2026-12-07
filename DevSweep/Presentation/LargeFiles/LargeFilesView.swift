@@ -7,6 +7,11 @@ struct LargeFilesView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            StudioPaneHeader(
+                "Large Files",
+                dotColor: model.scan.phase == .scanning ? .accentColor : .purple,
+                badge: model.filteredItems.isEmpty ? nil : "\(model.filteredItems.count) files · \(ByteFormat.string(model.filteredBytes))"
+            )
             controlsBar
             Divider()
             ScrollView {
@@ -28,21 +33,9 @@ struct LargeFilesView: View {
                         fileList
                     }
                 }
-                .padding(28)
+                .padding(22)
             }
             if model.scan.phase == .ready || model.scan.phase == .cleaning { bottomBar }
-        }
-        .navigationTitle("Large Files")
-        .toolbar {
-            ToolbarItem {
-                Button {
-                    model.scan.phase == .scanning ? model.scan.cancelScan() : model.scan.startScan()
-                } label: {
-                    Label(model.scan.phase == .scanning ? "Stop" : "Scan",
-                          systemImage: model.scan.phase == .scanning ? "stop.fill" : "doc.text.magnifyingglass")
-                }
-                .disabled(model.scan.phase == .cleaning)
-            }
         }
         .sheet(isPresented: Bindable(model.scan).isConfirmationPresented) {
             ConfirmationSheet(model: model.scan)

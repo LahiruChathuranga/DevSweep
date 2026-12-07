@@ -15,41 +15,35 @@ struct OverviewView: View {
 
     var body: some View {
         let model = environment.overview
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                header(model)
-                if let volume = model.volume {
-                    HStack(alignment: .top, spacing: 16) {
-                        capacityCard(volume: volume, summary: model.summary)
-                        reclaimCard(summary: model.summary)
-                    }
-                    breakdownCard(volume: volume, summary: model.summary, model: model)
-                    if model.summary.hasAccessErrors || environment.settings.fullDiskAccessStatus == .denied {
-                        accessBanner
-                    }
-                } else if case .failed(let message) = model.phase {
-                    ContentUnavailableView(message, systemImage: "exclamationmark.triangle")
+        VStack(spacing: 0) {
+            StudioPaneHeader(
+                "Overview",
+                dotColor: model.isScanning ? .accentColor : .green,
+                badge: model.summary.developmentBytes > 0 ? ByteFormat.string(model.summary.developmentBytes) : nil
+            ) {
+                if let date = model.lastScanDate {
+                    Text("Scanned \(date.formatted(.relative(presentation: .named)))")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
                 }
             }
-            .padding(24)
-        }
-        .navigationTitle("Overview")
-        .toolbar {
-            ToolbarItem {
-                Button {
-                    model.isScanning ? model.cancel() : model.refresh()
-                } label: {
-                    Label(model.isScanning ? "Stop" : "Rescan",
-                          systemImage: model.isScanning ? "stop.fill" : "arrow.clockwise")
-                }
-            }
-            if model.summary.potentialCleanupBytes > 0 {
-                ToolbarItem {
-                    Button("Review \(ByteFormat.string(model.summary.potentialCleanupBytes))…") {
-                        onNavigate(.smartScan)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    header(model)
+                    if let volume = model.volume {
+                        HStack(alignment: .top, spacing: 16) {
+                            capacityCard(volume: volume, summary: model.summary)
+                            reclaimCard(summary: model.summary)
+                        }
+                        breakdownCard(volume: volume, summary: model.summary, model: model)
+                        if model.summary.hasAccessErrors || environment.settings.fullDiskAccessStatus == .denied {
+                            accessBanner
+                        }
+                    } else if case .failed(let message) = model.phase {
+                        ContentUnavailableView(message, systemImage: "exclamationmark.triangle")
                     }
-                    .buttonStyle(.borderedProminent)
                 }
+                .padding(22)
             }
         }
         .task {
@@ -204,10 +198,14 @@ struct OverviewView: View {
                 } else {
                     switch breakdownStyle {
                     case .sunburst:
-                        StorageSunburstView(summary: summary, totalDiskBytes: volume.totalBytes) { category in
-                            if let route = route(for: category) { onNavigate(route) }
+                        ZStack {
+                            DotGridBackground()
+                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            StorageSunburstView(summary: summary, totalDiskBytes: volume.totalBytes) { category in
+                                if let route = route(for: category) { onNavigate(route) }
+                            }
+                            .padding(12)
                         }
-                        .padding(.vertical, 4)
                     case .list:
                         SegmentedBar(segments: summary.categoryTotals.map {
                             ($0.category.color, Double($0.bytes))

@@ -7,17 +7,19 @@ struct SettingsView: View {
     @State private var confirmClearHistory = false
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                header
-                permissionsCard
-                projectFoldersCard
-                largeFilesCard
-                safetyAndDataCard
+        VStack(spacing: 0) {
+            StudioPaneHeader("Settings", dotColor: .secondary)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    header
+                    permissionsCard
+                    projectFoldersCard
+                    largeFilesCard
+                    safetyAndDataCard
+                }
+                .padding(22)
             }
-            .padding(28)
         }
-        .navigationTitle("Settings")
         .onAppear { model.refreshStatus() }
         .alert("Clear cleanup history?", isPresented: $confirmClearHistory) {
             Button("Cancel", role: .cancel) {}
