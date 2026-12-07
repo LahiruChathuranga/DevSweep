@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 import DevSweepKit
 
 struct OverviewView: View {
@@ -111,9 +112,18 @@ struct OverviewView: View {
                         categoryRow(total, usages: summary.usages)
                     }
                     if summary.hasAccessErrors {
-                        Label("Some folders couldn't be fully read, so sizes may be underreported. Full Disk Access can help.",
-                              systemImage: "lock.shield")
-                            .font(.caption).foregroundStyle(.orange)
+                        HStack {
+                            Label("Some folders couldn't be fully read, so sizes may be underreported. Full Disk Access can help.",
+                                  systemImage: "lock.shield")
+                                .font(.caption).foregroundStyle(.orange)
+                            Spacer()
+                            if environment.settings.fullDiskAccessStatus != .granted {
+                                Button("Grant Access…") {
+                                    NSWorkspace.shared.open(environment.settings.fullDiskAccessSettingsURL)
+                                }
+                                .controlSize(.small)
+                            }
+                        }
                     }
                 }
             }

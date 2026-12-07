@@ -32,9 +32,14 @@ struct RootView: View {
                 LargeFilesView(model: environment.largeFiles)
             case .history:
                 HistoryView()
+            case .settings:
+                SettingsView(model: environment.settings)
             case let route:
                 ComingSoonView(route: route)
             }
+        }
+        .sheet(isPresented: Bindable(environment.settings).isOnboardingPresented) {
+            OnboardingView(model: environment.settings)
         }
     }
 }

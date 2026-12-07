@@ -100,3 +100,20 @@ Xcode Cleaner: simulators via allow-listed `xcrun simctl`, archives with an expl
 ### Not verified yet
 - Developer Tools and Large Files screens have not been visually inspected in a running window yet, and no real project artifact or large file has been trashed on real user data (only sandbox fixtures and fakes).
 - Full Disk Access detection, onboarding, settings, and licensing remain for Week 5.
+
+## Phase 2, Week 5: Permissions, Settings & Onboarding (2026-12-08)
+
+### Built
+- **Permissions Manager**: `PermissionStatus`, `PermissionChecking`, and `LocalPermissionChecker` (probes TCC-protected paths with `open(..., O_RDONLY)` without reading contents to report `.granted`, `.denied`, or `.unknown`, plus deep-link URL to macOS Full Disk Access settings).
+- **App Preferences**: `AppPreferencesStoring` and `UserDefaultsAppPreferencesStore` persisting onboarding completion and default Large Files size threshold.
+- **Settings screen** (`SettingsView`, `SettingsViewModel`): Full Disk Access status & one-click System Settings link, Project Folders management (shared with Developer Tools), default Large Files size threshold, safety summary, onboarding replay, and Clear Cleanup History with confirmation.
+- **Onboarding flow** (`OnboardingView`): 3-step first-launch sheet (Safety guarantees, optional Full Disk Access check/grant, Ready to scan) wired into `RootView`.
+- **Overview**: upgraded access-error hint with a direct "Grant Access…" button when Full Disk Access is not granted.
+
+### Tests
+- Package (`swift test`): 113 tests in 18 suites pass (added `Permissions and AppPreferences` suite).
+- App (`xcodebuild test`): 37 tests in 9 suites pass (added `SettingsViewModel` suite).
+
+### Not verified yet
+- Full Disk Access detection, Settings, and Onboarding have not been visually inspected in a running window yet.
+- Licensing / free-tier gating, Duplicates, Docker actions, and AI model manager remain post-MVP / next phase.

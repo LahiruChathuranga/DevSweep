@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		0269274BDAB520E862E2A7FD /* OverviewViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82E2DBAD97A8A01E34D4A99E /* OverviewViewModelTests.swift */; };
+		034DC783C21E0F7B581597AB /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFC37D108C8CDD327142A427 /* OnboardingView.swift */; };
 		0C5B33B3BBBE5E54D4D42DCE /* DevSweepApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B73D2D0576303489C02E3BB /* DevSweepApp.swift */; };
 		11DB41BD3D9EFCEE3B276CDE /* SmartScanViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 382680D5797E303BA70F69DE /* SmartScanViewModelTests.swift */; };
 		12750AA6FDF4BB2354037668 /* SimulatorsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B80EFFCD33ECE78CF7AA34B0 /* SimulatorsViewModel.swift */; };
@@ -26,9 +27,12 @@
 		905C502A7C7CF4571E183CA8 /* OverviewViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DF01DB0BD1596E5CDC030C2 /* OverviewViewModel.swift */; };
 		926D1E5B909C45C2269800BB /* DevSweepKit in Frameworks */ = {isa = PBXBuildFile; productRef = 0A257346186AAA3EC8BBD4FD /* DevSweepKit */; };
 		959DF98C4CEB4DE1DBA8EAE8 /* DevToolsAndLargeFilesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F78FCE1E30AD2B7816651D2F /* DevToolsAndLargeFilesTests.swift */; };
+		B271E9534A531803B397AD65 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DA98AC02BA84F677FE9E45F /* SettingsView.swift */; };
 		B8628E6B296E1D4DCA242233 /* XcodeViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC37A0E740DA0B11348AD48D /* XcodeViewModelTests.swift */; };
 		C398DE3B732779EF681CE443 /* SmartScanViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A2FFA8894E9048AFFC75996 /* SmartScanViewModel.swift */; };
 		C6121E8C2EBF2920948BF6C0 /* SmartScanView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06B583096CCC86A2F929F9BA /* SmartScanView.swift */; };
+		DA38A735267123E0A7FC81F6 /* SettingsViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACDC9FA318CA31D725A371BE /* SettingsViewModelTests.swift */; };
+		E82E1554C90CE04F6F123F15 /* SettingsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07C5C84ED9003775623FE0F3 /* SettingsViewModel.swift */; };
 		EAC6EA1F6AC5821F02F1CBD9 /* OverviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26F9678AF916D9F6319E1ECC /* OverviewView.swift */; };
 /* End PBXBuildFile section */
 
@@ -45,6 +49,8 @@
 /* Begin PBXFileReference section */
 		05215DABD2F2550120C80263 /* LargeFilesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LargeFilesView.swift; sourceTree = "<group>"; };
 		06B583096CCC86A2F929F9BA /* SmartScanView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmartScanView.swift; sourceTree = "<group>"; };
+		07C5C84ED9003775623FE0F3 /* SettingsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsViewModel.swift; sourceTree = "<group>"; };
+		0DA98AC02BA84F677FE9E45F /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		1A65F1043661D9AA9E109C74 /* DevSweep.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = DevSweep.entitlements; sourceTree = "<group>"; };
 		1D8AD724F43FBAC1A7DD58FB /* LargeFilesViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LargeFilesViewModel.swift; sourceTree = "<group>"; };
 		1F1828F387D7C9E2FDE324F7 /* DevSweepKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = DevSweepKit; path = Packages/DevSweepKit; sourceTree = SOURCE_ROOT; };
@@ -64,7 +70,9 @@
 		8AFBC74E836A4A7477D132FD /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		9ACF25356B0A9219EE971851 /* AppEnvironment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppEnvironment.swift; sourceTree = "<group>"; };
 		A3F0A8736154D3CE65C7FAA1 /* HistoryViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryViewModel.swift; sourceTree = "<group>"; };
+		ACDC9FA318CA31D725A371BE /* SettingsViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsViewModelTests.swift; sourceTree = "<group>"; };
 		B80EFFCD33ECE78CF7AA34B0 /* SimulatorsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SimulatorsViewModel.swift; sourceTree = "<group>"; };
+		CFC37D108C8CDD327142A427 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
 		DC37A0E740DA0B11348AD48D /* XcodeViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XcodeViewModelTests.swift; sourceTree = "<group>"; };
 		EC1AB5BB695C3CB46A5078F1 /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
 		F78FCE1E30AD2B7816651D2F /* DevToolsAndLargeFilesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DevToolsAndLargeFilesTests.swift; sourceTree = "<group>"; };
@@ -122,7 +130,9 @@
 				F445F8E6B6AE1320DB677716 /* DevTools */,
 				86D9CBC2FEB55C991E203D9F /* History */,
 				3DC002EEE96984A7657FF513 /* LargeFiles */,
+				8444DCC9FAFC4A941DD65D6A /* Onboarding */,
 				A3A226114F17D6E1F45B3E24 /* Overview */,
+				6049C35BDC5E05B3A8046916 /* Settings */,
 				57ED7065474AA3D00E3AFD28 /* SmartScan */,
 				9F6C2CB27999400B40B87C67 /* Xcode */,
 			);
@@ -138,15 +148,33 @@
 			path = SmartScan;
 			sourceTree = "<group>";
 		};
+		6049C35BDC5E05B3A8046916 /* Settings */ = {
+			isa = PBXGroup;
+			children = (
+				0DA98AC02BA84F677FE9E45F /* SettingsView.swift */,
+				07C5C84ED9003775623FE0F3 /* SettingsViewModel.swift */,
+			);
+			path = Settings;
+			sourceTree = "<group>";
+		};
 		65DC821DA8C1C8CC91FB2535 /* DevSweepTests */ = {
 			isa = PBXGroup;
 			children = (
 				F78FCE1E30AD2B7816651D2F /* DevToolsAndLargeFilesTests.swift */,
 				82E2DBAD97A8A01E34D4A99E /* OverviewViewModelTests.swift */,
+				ACDC9FA318CA31D725A371BE /* SettingsViewModelTests.swift */,
 				382680D5797E303BA70F69DE /* SmartScanViewModelTests.swift */,
 				DC37A0E740DA0B11348AD48D /* XcodeViewModelTests.swift */,
 			);
 			path = DevSweepTests;
+			sourceTree = "<group>";
+		};
+		8444DCC9FAFC4A941DD65D6A /* Onboarding */ = {
+			isa = PBXGroup;
+			children = (
+				CFC37D108C8CDD327142A427 /* OnboardingView.swift */,
+			);
+			path = Onboarding;
 			sourceTree = "<group>";
 		};
 		86D9CBC2FEB55C991E203D9F /* History */ = {
@@ -316,9 +344,12 @@
 				780E8A566D7B51FA1EDAA17F /* HistoryViewModel.swift in Sources */,
 				1D79130D69E3EC321BFA3B8E /* LargeFilesView.swift in Sources */,
 				55A4539A8C53B39F86DD7747 /* LargeFilesViewModel.swift in Sources */,
+				034DC783C21E0F7B581597AB /* OnboardingView.swift in Sources */,
 				EAC6EA1F6AC5821F02F1CBD9 /* OverviewView.swift in Sources */,
 				905C502A7C7CF4571E183CA8 /* OverviewViewModel.swift in Sources */,
 				645161E1F4E57B526E65B99C /* RootView.swift in Sources */,
+				B271E9534A531803B397AD65 /* SettingsView.swift in Sources */,
+				E82E1554C90CE04F6F123F15 /* SettingsViewModel.swift in Sources */,
 				7FF733C4791FCA3A5FEC1CFD /* SimulatorsView.swift in Sources */,
 				12750AA6FDF4BB2354037668 /* SimulatorsViewModel.swift in Sources */,
 				C6121E8C2EBF2920948BF6C0 /* SmartScanView.swift in Sources */,
@@ -333,6 +364,7 @@
 			files = (
 				959DF98C4CEB4DE1DBA8EAE8 /* DevToolsAndLargeFilesTests.swift in Sources */,
 				0269274BDAB520E862E2A7FD /* OverviewViewModelTests.swift in Sources */,
+				DA38A735267123E0A7FC81F6 /* SettingsViewModelTests.swift in Sources */,
 				11DB41BD3D9EFCEE3B276CDE /* SmartScanViewModelTests.swift in Sources */,
 				B8628E6B296E1D4DCA242233 /* XcodeViewModelTests.swift in Sources */,
 			);

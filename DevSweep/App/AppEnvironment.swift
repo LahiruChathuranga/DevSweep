@@ -14,6 +14,7 @@ final class AppEnvironment {
     let simulators: SimulatorsViewModel
     let devTools: DevToolsViewModel
     let largeFiles: LargeFilesViewModel
+    let settings: SettingsViewModel
 
     init(storageAnalytics: any StorageAnalyzing,
          scanEngine: any ScanEngine,
@@ -28,7 +29,9 @@ final class AppEnvironment {
          scanRootsStore: any ScanRootsStoring,
          largeFilesScanEngine: any ScanEngine,
          largeFilesCleanupEngine: any CleanupExecuting,
-         largeFileSettings: LargeFileSettings) {
+         largeFileSettings: LargeFileSettings,
+         permissionChecker: any PermissionChecking,
+         preferencesStore: any AppPreferencesStoring) {
         self.storageAnalytics = storageAnalytics
         self.overview = OverviewViewModel(analytics: storageAnalytics)
         self.smartScan = SmartScanViewModel(scanEngine: scanEngine, cleanupEngine: cleanupEngine,
@@ -40,6 +43,11 @@ final class AppEnvironment {
         let devToolsScan = SmartScanViewModel(scanEngine: devToolsScanEngine, cleanupEngine: devToolsCleanupEngine,
                                               history: historyStore)
         self.devTools = DevToolsViewModel(scan: devToolsScan, rootsStore: scanRootsStore)
+        self.settings = SettingsViewModel(permissions: permissionChecker,
+                                          preferences: preferencesStore,
+                                          rootsStore: scanRootsStore,
+                                          largeFileSettings: largeFileSettings,
+                                          history: historyStore)
         let largeFilesScan = SmartScanViewModel(scanEngine: largeFilesScanEngine,
                                                 cleanupEngine: largeFilesCleanupEngine,
                                                 history: historyStore)
@@ -72,7 +80,8 @@ final class AppEnvironment {
             ProjectArtifactGuard(home: home, rootsProvider: { rootsStore.roots() })
         ]))
 
-        let largeFileSettings = LargeFileSettings()
+        let preferencesStore = UserDefaultsAppPreferencesStore()
+        let largeFileSettings = LargeFileSettings(minimumBytes: preferencesStore.defaultLargeFileMinimumBytes)
         let largeFilesScanEngine = LargeFileScanner(home: home, settings: largeFileSettings)
         let largeFilesCleanupEngine = CleanupEngine(safetyGuard: LargeFileGuard(rootsProvider: { [home] }))
 
@@ -92,6 +101,8 @@ final class AppEnvironment {
             scanRootsStore: rootsStore,
             largeFilesScanEngine: largeFilesScanEngine,
             largeFilesCleanupEngine: largeFilesCleanupEngine,
-            largeFileSettings: largeFileSettings)
+            largeFileSettings: largeFileSettings,
+            permissionChecker: LocalPermissionChecker(home: home),
+            preferencesStore: preferencesStore)
     }
 }
