@@ -21,7 +21,7 @@ struct RootView: View {
         } detail: {
             switch selection ?? .overview {
             case .overview:
-                OverviewView()
+                OverviewView { route in selection = route }
             case .smartScan:
                 SmartScanView(model: environment.smartScan)
             case .xcode:

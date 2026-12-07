@@ -40,6 +40,14 @@ struct CapacityRing: View {
                 .stroke(Color.accentColor,
                         style: StrokeStyle(lineWidth: 18, lineCap: .butt))
                 .rotationEffect(.degrees(-90))
+            VStack(spacing: 2) {
+                Text("\(Int((usedFraction * 100).rounded()))%")
+                    .font(.system(.title2, design: .rounded, weight: .bold))
+                    .monospacedDigit()
+                Text("used")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
         .animation(.smooth(duration: 0.6), value: usedFraction)
         .animation(.smooth(duration: 0.6), value: devFraction)

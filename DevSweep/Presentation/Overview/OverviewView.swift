@@ -4,6 +4,14 @@ import DevSweepKit
 
 struct OverviewView: View {
     @Environment(AppEnvironment.self) private var environment
+    var onNavigate: (AppRoute) -> Void = { _ in }
+    @State private var breakdownStyle: BreakdownStyle = .sunburst
+
+    enum BreakdownStyle: String, CaseIterable, Identifiable {
+        case sunburst = "Sunburst"
+        case list = "List"
+        var id: String { rawValue }
+    }
 
     var body: some View {
         let model = environment.overview
@@ -89,6 +97,16 @@ struct OverviewView: View {
                     .font(.callout).foregroundStyle(.secondary)
                 if summary.reviewRequiredBytes > 0 {
                     Divider().padding(.vertical, 4)
+                    SegmentedBar(segments: [
+                        (.accentColor, Double(summary.potentialCleanupBytes)),
+                        (.orange, Double(summary.reviewRequiredBytes))
+                    ])
+                    HStack(spacing: 14) {
+                        Label("Safe caches", systemImage: "circle.fill")
+                            .font(.caption2).foregroundStyle(Color.accentColor)
+                        Label("Needs review", systemImage: "circle.fill")
+                            .font(.caption2).foregroundStyle(.orange)
+                    }
                     stat("Needs your review", ByteFormat.string(summary.reviewRequiredBytes))
                     Text("Archives, simulators, models and Docker data are never counted as safe to remove.")
                         .font(.caption).foregroundStyle(.secondary)
@@ -98,18 +116,38 @@ struct OverviewView: View {
     }
 
     private func breakdownCard(summary: StorageSummary, model: OverviewViewModel) -> some View {
-        Card {
+        let maxCatBytes = max(summary.categoryTotals.map(\.bytes).max() ?? 1, 1)
+        return Card {
             VStack(alignment: .leading, spacing: 14) {
-                Text("Development storage").font(.headline)
+                HStack {
+                    Text("Development storage").font(.headline)
+                    Spacer()
+                    if !summary.usages.isEmpty {
+                        Picker("View", selection: $breakdownStyle) {
+                            ForEach(BreakdownStyle.allCases) { Text($0.rawValue).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        .frame(width: 170)
+                    }
+                }
                 if summary.usages.isEmpty {
                     Text(model.isScanning ? "Measuring…" : "No development data found in known locations.")
                         .foregroundStyle(.secondary)
                 } else {
-                    SegmentedBar(segments: summary.categoryTotals.map {
-                        ($0.category.color, Double($0.bytes))
-                    })
-                    ForEach(summary.categoryTotals) { total in
-                        categoryRow(total, usages: summary.usages)
+                    switch breakdownStyle {
+                    case .sunburst:
+                        StorageSunburstView(summary: summary) { category in
+                            if let route = route(for: category) { onNavigate(route) }
+                        }
+                        .padding(.vertical, 4)
+                    case .list:
+                        SegmentedBar(segments: summary.categoryTotals.map {
+                            ($0.category.color, Double($0.bytes))
+                        })
+                        ForEach(summary.categoryTotals) { total in
+                            categoryRow(total, usages: summary.usages, maxCategoryBytes: maxCatBytes)
+                        }
                     }
                     if summary.hasAccessErrors {
                         HStack {
@@ -130,27 +168,43 @@ struct OverviewView: View {
         }
     }
 
-    private func categoryRow(_ total: CategoryTotal, usages: [LocationUsage]) -> some View {
+    private func route(for category: StorageCategory) -> AppRoute? {
+        switch category {
+        case .xcode, .simulators: .xcode
+        case .node, .mobile, .python: .developerTools
+        case .largeFiles: .largeFiles
+        case .docker, .aiModels: nil
+        }
+    }
+
+    private func categoryRow(_ total: CategoryTotal, usages: [LocationUsage], maxCategoryBytes: Int64) -> some View {
         let items = usages.filter { $0.location.category == total.category }
             .sorted { $0.bytes > $1.bytes }
+        let maxItemBytes = max(items.map(\.bytes).max() ?? 1, 1)
         return DisclosureGroup {
             ForEach(items) { item in
-                HStack {
+                HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(item.location.name)
                         Text(item.location.summary).font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
+                    ProportionalRowBar(fraction: Double(item.bytes) / Double(maxItemBytes),
+                                       color: total.category.color)
                     Text(ByteFormat.string(item.bytes)).monospacedDigit().foregroundStyle(.secondary)
+                        .frame(width: 72, alignment: .trailing)
                 }
                 .padding(.vertical, 2)
             }
         } label: {
-            HStack {
+            HStack(spacing: 10) {
                 Circle().fill(total.category.color).frame(width: 10, height: 10)
                 Text(total.category.displayName)
                 Spacer()
+                ProportionalRowBar(fraction: Double(total.bytes) / Double(maxCategoryBytes),
+                                   color: total.category.color)
                 Text(ByteFormat.string(total.bytes)).monospacedDigit().foregroundStyle(.secondary)
+                    .frame(width: 72, alignment: .trailing)
             }
         }
     }

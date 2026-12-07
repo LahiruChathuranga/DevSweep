@@ -15,6 +15,7 @@ struct SimulatorsView: View {
                         ContentUnavailableView(message, systemImage: "exclamationmark.triangle")
                     case .ready, .deleting, .done:
                         if model.phase == .done { resultCard }
+                        storageSummaryCard
                         devicesCard
                         runtimesCard
                     }
@@ -48,8 +49,30 @@ struct SimulatorsView: View {
         }
     }
 
+    @ViewBuilder
+    private var storageSummaryCard: some View {
+        if model.totalDeviceBytes > 0 || model.runtimeBytes > 0 {
+            let unavailableBytes = model.unavailableDevices.reduce(Int64(0)) { $0 + $1.bytes }
+            let availableBytes = max(0, model.totalDeviceBytes - unavailableBytes)
+            let entries: [RankedBarEntry] = [
+                RankedBarEntry(id: "runtimes", label: "Installed Runtimes", bytes: model.runtimeBytes, color: .indigo),
+                RankedBarEntry(id: "devices-avail", label: "Available Devices", bytes: availableBytes, color: .cyan),
+                RankedBarEntry(id: "devices-unavail", label: "Unavailable Devices", bytes: unavailableBytes, color: .orange)
+            ].filter { $0.bytes > 0 }
+            if !entries.isEmpty {
+                Card {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Simulator storage overview").font(.headline)
+                        RankedBarChart(entries: entries)
+                    }
+                }
+            }
+        }
+    }
+
     private var devicesCard: some View {
-        Card {
+        let maxBytes = max(model.devices.map(\.bytes).max() ?? 1, 1)
+        return Card {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
@@ -65,14 +88,14 @@ struct SimulatorsView: View {
                 Label("Deleting a simulator removes its apps and data permanently. It cannot be restored from the Trash.",
                       systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
                 Divider()
-                ForEach(model.devices) { device in row(device) }
+                ForEach(model.devices) { device in row(device, maxBytes: maxBytes) }
             }
         }
         .disabled(model.phase == .deleting)
     }
 
-    private func row(_ device: SimulatorDevice) -> some View {
-        HStack {
+    private func row(_ device: SimulatorDevice, maxBytes: Int64) -> some View {
+        HStack(spacing: 10) {
             Toggle(isOn: Binding(get: { model.isSelected(device) }, set: { _ in model.toggle(device) })) {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
@@ -90,7 +113,10 @@ struct SimulatorsView: View {
                 Text("Used " + date.formatted(.relative(presentation: .named)))
                     .font(.caption).foregroundStyle(.secondary)
             }
+            ProportionalRowBar(fraction: Double(device.bytes) / Double(maxBytes),
+                               color: device.isAvailable ? .cyan : .orange)
             Text(ByteFormat.string(device.bytes)).monospacedDigit().foregroundStyle(.secondary)
+                .frame(width: 72, alignment: .trailing)
         }
     }
 
@@ -111,8 +137,9 @@ struct SimulatorsView: View {
                     Text("\(ByteFormat.string(model.runtimeBytes)) in total. Shown for information; remove them in Xcode ▸ Settings ▸ Components.")
                         .font(.caption).foregroundStyle(.secondary)
                     Divider()
+                    let maxRuntimeBytes = max(model.runtimes.map(\.sizeBytes).max() ?? 1, 1)
                     ForEach(model.runtimes) { runtime in
-                        HStack {
+                        HStack(spacing: 10) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(runtime.displayName)
                                 Text("Version \(runtime.version) (\(runtime.build))")
@@ -123,7 +150,10 @@ struct SimulatorsView: View {
                                 Text("Used " + date.formatted(.relative(presentation: .named)))
                                     .font(.caption).foregroundStyle(.secondary)
                             }
+                            ProportionalRowBar(fraction: Double(runtime.sizeBytes) / Double(maxRuntimeBytes),
+                                               color: .indigo)
                             Text(ByteFormat.string(runtime.sizeBytes)).monospacedDigit().foregroundStyle(.secondary)
+                                .frame(width: 72, alignment: .trailing)
                         }
                     }
                 }
@@ -132,7 +162,8 @@ struct SimulatorsView: View {
     }
 
     private var bottomBar: some View {
-        HStack {
+        HStack(spacing: 14) {
+            SelectionImpactBar(selectedBytes: model.selectedBytes, totalBytes: model.totalDeviceBytes, tint: .red)
             Text(model.selection.isEmpty ? "Nothing selected"
                  : "\(model.selectedDevices.count) simulators · \(ByteFormat.string(model.selectedBytes))")
                 .foregroundStyle(.secondary)

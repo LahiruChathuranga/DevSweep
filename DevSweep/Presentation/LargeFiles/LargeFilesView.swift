@@ -17,8 +17,14 @@ struct LargeFilesView: View {
                         intro
                     case .done:
                         resultCard
-                        if !model.allItems.isEmpty { fileList }
+                        if !model.allItems.isEmpty {
+                            kindBreakdownCard
+                            fileList
+                        }
                     default:
+                        if model.scan.phase == .ready, !model.allItems.isEmpty {
+                            kindBreakdownCard
+                        }
                         fileList
                     }
                 }
@@ -163,26 +169,80 @@ struct LargeFilesView: View {
         }
     }
 
+    @ViewBuilder
+    private var kindBreakdownCard: some View {
+        let totals = Dictionary(grouping: model.allItems) { LargeFileKind.kind(for: $0.url) }
+            .mapValues { $0.reduce(Int64(0)) { $0 + $1.bytes } }
+        let entries = totals
+            .map { kind, bytes in
+                RankedBarEntry(id: kind.rawValue, label: kind.displayName, bytes: bytes, color: color(for: kind))
+            }
+            .sorted { $0.bytes > $1.bytes }
+        if entries.count > 1 {
+            Card {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("Breakdown by file type").font(.headline)
+                        Spacer()
+                        if model.selectedKind != nil {
+                            Button("Show all") { model.selectedKind = nil }
+                                .controlSize(.small)
+                        } else {
+                            Text("Click a bar to filter")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    RankedBarChart(entries: entries, selectedID: model.selectedKind?.rawValue) { tappedID in
+                        if let kind = LargeFileKind(rawValue: tappedID) {
+                            model.selectedKind = (model.selectedKind == kind) ? nil : kind
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func color(for kind: LargeFileKind) -> Color {
+        switch kind {
+        case .video: .purple
+        case .audio: .pink
+        case .image: .mint
+        case .archive: .orange
+        case .diskImage: .indigo
+        case .document: .blue
+        case .developer: .cyan
+        case .aiModel: .red
+        case .other: .gray
+        }
+    }
+
     private var fileList: some View {
-        Card {
+        let maxBytes = max(model.filteredItems.map(\.bytes).max() ?? 1, 1)
+        return Card {
             VStack(alignment: .leading, spacing: 8) {
                 if model.filteredItems.isEmpty && model.scan.phase != .scanning {
                     Text("No matching files.")
                         .foregroundStyle(.secondary)
                 } else {
                     ForEach(model.filteredItems) { item in
+                        let kind = LargeFileKind.kind(for: item.url)
                         HStack(spacing: 10) {
                             Toggle(isOn: Binding(
                                 get: { model.scan.isSelected(item) },
                                 set: { _ in model.scan.toggle(item) }
                             )) {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(item.displayName).lineLimit(1).truncationMode(.middle)
-                                    Text((item.url.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath)
-                                        .font(.caption2)
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(1)
-                                        .truncationMode(.middle)
+                                HStack(spacing: 8) {
+                                    Image(nsImage: NSWorkspace.shared.icon(forFile: item.url.path))
+                                        .resizable()
+                                        .frame(width: 22, height: 22)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(item.displayName).lineLimit(1).truncationMode(.middle)
+                                        Text((item.url.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath)
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                            .lineLimit(1)
+                                            .truncationMode(.middle)
+                                    }
                                 }
                             }
                             Spacer()
@@ -190,15 +250,19 @@ struct LargeFilesView: View {
                                 .font(.caption2)
                                 .padding(.horizontal, 7)
                                 .padding(.vertical, 2)
-                                .background(.quaternary, in: Capsule())
+                                .background(color(for: kind).opacity(0.14), in: Capsule())
+                                .foregroundStyle(color(for: kind))
                             if let date = item.modificationDate {
                                 Text(date.formatted(.relative(presentation: .named)))
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
+                            ProportionalRowBar(fraction: Double(item.bytes) / Double(maxBytes),
+                                               color: color(for: kind))
                             Text(ByteFormat.string(item.bytes))
                                 .monospacedDigit()
                                 .fontWeight(.medium)
+                                .frame(width: 72, alignment: .trailing)
                             Button {
                                 NSWorkspace.shared.activateFileViewerSelecting([item.url])
                             } label: { Image(systemName: "magnifyingglass") }
@@ -214,7 +278,8 @@ struct LargeFilesView: View {
     }
 
     private var bottomBar: some View {
-        HStack {
+        HStack(spacing: 14) {
+            SelectionImpactBar(selectedBytes: model.scan.selectedBytes, totalBytes: model.scan.totalBytes, tint: .purple)
             Text(model.scan.selection.isEmpty
                  ? "Nothing selected"
                  : "\(model.scan.selectedItems.count) files · \(ByteFormat.string(model.scan.selectedBytes))")

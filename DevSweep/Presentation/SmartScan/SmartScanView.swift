@@ -22,8 +22,14 @@ struct SmartScanView: View {
                         intro
                     case .done:
                         resultCard(model)
-                        if !model.groups.isEmpty { groupList(model) }
+                        if !model.groups.isEmpty {
+                            breakdownChart(model)
+                            groupList(model)
+                        }
                     default:
+                        if model.phase == .ready, !model.groups.isEmpty {
+                            breakdownChart(model)
+                        }
                         groupList(model)
                     }
                 }
@@ -116,12 +122,30 @@ struct SmartScanView: View {
         }
     }
 
+    @ViewBuilder
+    private func breakdownChart(_ model: SmartScanViewModel) -> some View {
+        let entries = model.groups.prefix(6).map { group in
+            RankedBarEntry(id: group.id, label: group.location.name,
+                           bytes: group.bytes, color: group.location.category.color)
+        }
+        if entries.count > 1 {
+            Card {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Breakdown by location").font(.headline)
+                    RankedBarChart(entries: entries)
+                }
+            }
+        }
+    }
+
     private func groupList(_ model: SmartScanViewModel) -> some View {
-        VStack(spacing: 14) {
+        let maxGroupBytes = max(model.groups.map(\.bytes).max() ?? 1, 1)
+        return VStack(spacing: 14) {
             ForEach(model.groups) { group in
+                let maxItemBytes = max(group.items.map(\.bytes).max() ?? 1, 1)
                 Card {
                     VStack(alignment: .leading, spacing: 8) {
-                        HStack {
+                        HStack(spacing: 10) {
                             Toggle(isOn: Binding(get: { model.isGroupFullySelected(group) },
                                                  set: { model.setGroup(group, selected: $0) })) {
                                 VStack(alignment: .leading, spacing: 2) {
@@ -133,11 +157,17 @@ struct SmartScanView: View {
                                 }
                             }
                             Spacer()
+                            ProportionalRowBar(fraction: Double(group.bytes) / Double(maxGroupBytes),
+                                               color: group.location.category.color)
                             Text(ByteFormat.string(group.bytes)).monospacedDigit().fontWeight(.medium)
+                                .frame(width: 72, alignment: .trailing)
                         }
                         if group.location.itemMode == .children {
                             Divider()
-                            ForEach(group.items.prefix(50)) { item in itemRow(item, model: model) }
+                            ForEach(group.items.prefix(50)) { item in
+                                itemRow(item, model: model, maxBytes: maxItemBytes,
+                                        barColor: group.location.category.color)
+                            }
                             if group.items.count > 50 {
                                 Text("+ \(group.items.count - 50) smaller items (select the group to include them)")
                                     .font(.caption).foregroundStyle(.secondary)
@@ -150,8 +180,8 @@ struct SmartScanView: View {
         .disabled(model.phase == .cleaning)
     }
 
-    private func itemRow(_ item: CleanupItem, model: SmartScanViewModel) -> some View {
-        HStack {
+    private func itemRow(_ item: CleanupItem, model: SmartScanViewModel, maxBytes: Int64, barColor: Color) -> some View {
+        HStack(spacing: 10) {
             Toggle(isOn: Binding(get: { model.isSelected(item) }, set: { _ in model.toggle(item) })) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(item.title).lineLimit(1).truncationMode(.middle)
@@ -163,10 +193,20 @@ struct SmartScanView: View {
                 }
             }
             Spacer()
-            if let date = item.modificationDate {
+            if item.isProjectArtifact,
+               let bucket = StalenessBucket.classify(lastActivity: item.modificationDate),
+               bucket != .active {
+                Text(bucket.label)
+                    .font(.caption2.weight(.semibold))
+                    .padding(.horizontal, 6).padding(.vertical, 2)
+                    .background(bucket.color.opacity(0.15), in: Capsule())
+                    .foregroundStyle(bucket.color)
+            } else if let date = item.modificationDate {
                 Text(date.formatted(.relative(presentation: .named))).font(.caption).foregroundStyle(.secondary)
             }
+            ProportionalRowBar(fraction: Double(item.bytes) / Double(maxBytes), color: barColor)
             Text(ByteFormat.string(item.bytes)).monospacedDigit().foregroundStyle(.secondary)
+                .frame(width: 72, alignment: .trailing)
             Button {
                 NSWorkspace.shared.activateFileViewerSelecting([item.url])
             } label: { Image(systemName: "magnifyingglass") }
@@ -175,7 +215,8 @@ struct SmartScanView: View {
     }
 
     private func bottomBar(_ model: SmartScanViewModel) -> some View {
-        HStack {
+        HStack(spacing: 14) {
+            SelectionImpactBar(selectedBytes: model.selectedBytes, totalBytes: model.totalBytes)
             Text(model.selection.isEmpty ? "Nothing selected"
                  : "\(model.selectedItems.count) items · \(ByteFormat.string(model.selectedBytes))")
                 .foregroundStyle(.secondary)
