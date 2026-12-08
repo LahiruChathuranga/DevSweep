@@ -5,6 +5,7 @@ import DevSweepKit
 struct OverviewView: View {
     @Environment(AppEnvironment.self) private var environment
     var onNavigate: (AppRoute) -> Void = { _ in }
+    var onSelectCategory: (StorageCategory) -> Void = { _ in }
     @State private var breakdownStyle: BreakdownStyle = .sunburst
 
     enum BreakdownStyle: String, CaseIterable, Identifiable {
@@ -202,7 +203,7 @@ struct OverviewView: View {
                             DotGridBackground()
                                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                             StorageSunburstView(summary: summary, totalDiskBytes: volume.totalBytes) { category in
-                                if let route = route(for: category) { onNavigate(route) }
+                                onSelectCategory(category)
                             }
                             .padding(12)
                         }
@@ -229,15 +230,6 @@ struct OverviewView: View {
                 NSWorkspace.shared.open(environment.settings.fullDiskAccessSettingsURL)
             }
             .controlSize(.small)
-        }
-    }
-
-    private func route(for category: StorageCategory) -> AppRoute? {
-        switch category {
-        case .xcode, .simulators: .xcode
-        case .node, .mobile, .python: .developerTools
-        case .largeFiles: .largeFiles
-        case .docker, .aiModels: nil
         }
     }
 

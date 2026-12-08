@@ -3,6 +3,7 @@ import AppKit
 import DevSweepKit
 
 struct SettingsView: View {
+    @Environment(AppEnvironment.self) private var environment
     @Bindable var model: SettingsViewModel
     @State private var confirmClearHistory = false
 
@@ -24,7 +25,10 @@ struct SettingsView: View {
         .alert("Clear cleanup history?", isPresented: $confirmClearHistory) {
             Button("Cancel", role: .cancel) {}
             Button("Clear History", role: .destructive) {
-                Task { await model.clearHistory() }
+                Task {
+                    await model.clearHistory()
+                    await environment.history.load()
+                }
             }
         } message: {
             Text("This only removes the log inside DevSweep. Nothing in your Trash or on disk is changed.")
@@ -106,6 +110,7 @@ struct SettingsView: View {
                                 Spacer()
                                 Button {
                                     model.removeRoot(url)
+                                    environment.devTools.refreshRoots()
                                 } label: {
                                     Image(systemName: "trash")
                                         .foregroundStyle(.secondary)
@@ -183,6 +188,7 @@ struct SettingsView: View {
         panel.prompt = "Add"
         if panel.runModal() == .OK, let url = panel.url {
             model.addRoot(url)
+            environment.devTools.refreshRoots()
         }
     }
 }

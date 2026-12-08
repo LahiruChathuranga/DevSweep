@@ -109,9 +109,16 @@ struct StorageSunburstView: View {
                         hoveredID = nil
                     }
                 }
-                .onTapGesture {
-                    if let slice = hoveredSlice,
-                       let category = StorageCategory(rawValue: slice.categoryID) {
+                .onTapGesture { location in
+                    let tapped = SunburstLayout.hitTest(
+                        point: location, center: center,
+                        innerR0: innerR0, innerR1: innerR1,
+                        outerR0: outerR0, outerR1: outerR1,
+                        slices: slices
+                    ) ?? hoveredSlice
+                    if let slice = tapped,
+                       let category = StorageCategory(rawValue: slice.categoryID),
+                       routeFor(category) != nil {
                         onSelectCategory?(category)
                     }
                 }
@@ -131,8 +138,9 @@ struct StorageSunburstView: View {
                         .joined(separator: " · ")
                     let pct = Double(total.bytes) / totalDev * 100
 
+                    let canNavigate = routeFor(total.category) != nil
                     Button {
-                        onSelectCategory?(total.category)
+                        if canNavigate { onSelectCategory?(total.category) }
                     } label: {
                         HStack(spacing: 10) {
                             Circle().fill(total.category.color).frame(width: 9, height: 9)
@@ -155,10 +163,12 @@ struct StorageSunburstView: View {
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .frame(width: 44, alignment: .trailing)
-                            if routeFor(total.category) != nil {
+                            if canNavigate {
                                 Image(systemName: "chevron.right")
                                     .font(.caption2)
                                     .foregroundStyle(.tertiary)
+                            } else {
+                                Spacer().frame(width: 10)
                             }
                         }
                         .padding(.horizontal, 10)
@@ -167,6 +177,7 @@ struct StorageSunburstView: View {
                                     in: RoundedRectangle(cornerRadius: 8))
                     }
                     .buttonStyle(.plain)
+                    .disabled(!canNavigate)
                     .onHover { hovering in
                         hoveredID = hovering ? "cat:\(total.category.rawValue)" : nil
                     }

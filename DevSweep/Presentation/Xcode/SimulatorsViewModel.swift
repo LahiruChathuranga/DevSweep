@@ -68,14 +68,14 @@ final class SimulatorsViewModel {
     func clearSelection() { selection = [] }
 
     func requestDelete() {
-        guard phase == .ready, !selection.isEmpty else { return }
+        guard (phase == .ready || phase == .done), !selection.isEmpty else { return }
         isConfirmationPresented = true
     }
 
     func cancelConfirmation() { isConfirmationPresented = false }
 
     func confirmDelete() async {
-        guard phase == .ready, isConfirmationPresented else { return }
+        guard (phase == .ready || phase == .done), isConfirmationPresented else { return }
         isConfirmationPresented = false
         let chosen = selectedDevices
         let confirmation = CleanupConfirmation(date: Date(), confirmedItemIDs: Set(chosen.map(\.cleanupID)))

@@ -103,7 +103,7 @@ final class SmartScanViewModel {
 
     /// Opens the confirmation sheet. Nothing is removed until `confirmCleanup()`.
     func requestCleanup() {
-        guard phase == .ready, !selection.isEmpty else { return }
+        guard (phase == .ready || phase == .done), !selection.isEmpty else { return }
         refreshXcodeStatus()
         isConfirmationPresented = true
     }
@@ -111,7 +111,7 @@ final class SmartScanViewModel {
     func cancelConfirmation() { isConfirmationPresented = false }
 
     func confirmCleanup() async {
-        guard phase == .ready, isConfirmationPresented else { return }
+        guard (phase == .ready || phase == .done), isConfirmationPresented else { return }
         isConfirmationPresented = false
         let plan = CleanupPlan(items: selectedItems).confirmed()
         phase = .cleaning

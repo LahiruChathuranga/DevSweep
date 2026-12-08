@@ -45,6 +45,9 @@ struct RootView: View {
             OnboardingView(model: environment.settings)
                 .preferredColorScheme(appearance.colorScheme)
         }
+        .task {
+            await environment.history.load()
+        }
     }
 
     // MARK: - Floating Liquid-Glass Top Bar (SwiftDen style)
@@ -140,7 +143,7 @@ struct RootView: View {
 
                 if environment.overview.summary.potentialCleanupBytes > 0 {
                     Button {
-                        selection = .smartScan
+                        openSmartScan(autoStart: true)
                     } label: {
                         GlassPill {
                             HStack(spacing: 5) {
@@ -427,7 +430,31 @@ struct RootView: View {
     private var detailContent: some View {
         switch selection {
         case .overview:
-            OverviewView { route in selection = route }
+            OverviewView(
+                onNavigate: { route in
+                    if route == .smartScan {
+                        openSmartScan(autoStart: true)
+                    } else {
+                        selection = route
+                    }
+                },
+                onSelectCategory: { category in
+                    switch category {
+                    case .xcode:
+                        xcodeTab = .files
+                        selection = .xcode
+                    case .simulators:
+                        xcodeTab = .simulators
+                        selection = .xcode
+                    case .node, .mobile, .python:
+                        selection = .developerTools
+                    case .largeFiles:
+                        selection = .largeFiles
+                    case .docker, .aiModels:
+                        break
+                    }
+                }
+            )
         case .smartScan:
             SmartScanView(model: environment.smartScan)
         case .xcode:
@@ -442,6 +469,12 @@ struct RootView: View {
             SettingsView(model: environment.settings)
         case let route:
             ComingSoonView(route: route)
+        }
+    }
+    private func openSmartScan(autoStart: Bool) {
+        selection = .smartScan
+        if autoStart, environment.smartScan.phase == .idle {
+            environment.smartScan.startScan()
         }
     }
 }

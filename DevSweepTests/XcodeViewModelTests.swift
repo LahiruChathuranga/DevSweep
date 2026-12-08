@@ -183,6 +183,22 @@ struct SimulatorsViewModelTests {
         #expect(model.phase == .ready)
     }
 
+    @Test func canDeleteAgainDirectlyFromDonePhase() async {
+        let (model, service, _) = make([device(1), device(2)])
+        await model.load()
+        model.toggle(device(1))
+        model.requestDelete()
+        await model.confirmDelete()
+        #expect(model.phase == .done)
+
+        model.toggle(device(2))
+        model.requestDelete()
+        #expect(model.isConfirmationPresented)
+        await model.confirmDelete()
+        #expect(service.deleted.count == 2)
+        #expect(model.devices.isEmpty)
+    }
+
     @Test func historyFailureIsSurfaced() async {
         let history = StubHistory()
         await history.setFail(true)

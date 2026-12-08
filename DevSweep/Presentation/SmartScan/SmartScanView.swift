@@ -48,7 +48,9 @@ struct SmartScanView: View {
                 }
                 .padding(22)
             }
-            if model.phase == .ready || model.phase == .cleaning { bottomBar(model) }
+            if model.phase == .ready || model.phase == .cleaning || (model.phase == .done && !model.groups.isEmpty) {
+                bottomBar(model)
+            }
         }
         .sheet(isPresented: $model.isConfirmationPresented) {
             ConfirmationSheet(model: model)

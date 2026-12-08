@@ -35,7 +35,9 @@ struct LargeFilesView: View {
                 }
                 .padding(22)
             }
-            if model.scan.phase == .ready || model.scan.phase == .cleaning { bottomBar }
+            if model.scan.phase == .ready || model.scan.phase == .cleaning || (model.scan.phase == .done && !model.allItems.isEmpty) {
+                bottomBar
+            }
         }
         .sheet(isPresented: Bindable(model.scan).isConfirmationPresented) {
             ConfirmationSheet(model: model.scan)
