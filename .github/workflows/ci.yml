@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Test DevSweepKit
+        run: swift test --package-path Packages/DevSweepKit
+
+      - name: Generate Xcode Project
+        run: xcodegen generate
+
+      - name: Test DevSweep App
+        run: |
+          xcodebuild test \
+            -project DevSweep.xcodeproj \
+            -scheme DevSweep \
+            -derivedDataPath /tmp/devsweep-dd \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Verify Release Build
+        run: |
+          xcodebuild build \
+            -project DevSweep.xcodeproj \
+            -scheme DevSweep \
+            -configuration Release \
+            -derivedDataPath /tmp/devsweep-dd-rel \
+            CODE_SIGNING_ALLOWED=NO
