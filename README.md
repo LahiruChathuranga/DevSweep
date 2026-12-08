@@ -30,7 +30,7 @@ brew trust lahiruchathuranga/devsweep
 brew install --cask devsweep
 ```
 
-> **Note:** Until builds are notarized with a Developer ID certificate, if macOS Gatekeeper warns on first launch, run `xattr -cr /Applications/DevSweep.app` (or right-click `DevSweep.app` → **Open**).
+> **Apple Signed & Notarized:** Signed with Developer ID and notarized by Apple — installs and opens cleanly with zero Gatekeeper warnings.
 
 Or download the latest `.dmg` directly from [GitHub Releases](https://github.com/LahiruChathuranga/DevSweep/releases).
 
