@@ -31,6 +31,8 @@ targets:
       path: DevSweep/Info.plist
       properties:
         CFBundleDisplayName: DevSweep
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSApplicationCategoryType: public.app-category.developer-tools
         LSMinimumSystemVersion: "14.0"
         NSHumanReadableCopyright: "Copyright © DevSweep"
