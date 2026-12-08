@@ -56,7 +56,7 @@ jobs:
           sed \
             -e "s/version \".*\"/version \"${{ steps.package.outputs.version }}\"/" \
             -e "s/sha256 \".*\"/sha256 \"${{ steps.package.outputs.sha256 }}\"/" \
-            Packaging/homebrew/devsweep.rb > devsweep.rb
+            Casks/devsweep.rb > devsweep.rb
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
@@ -70,8 +70,8 @@ jobs:
 
             ### Install via Homebrew
             ```bash
-            brew tap LahiruChathuranga/tap
-            brew install --cask devsweep
+            brew tap LahiruChathuranga/devsweep https://github.com/LahiruChathuranga/DevSweep
+            brew install --cask --no-quarantine devsweep
             ```
 
             **SHA-256:** `${{ steps.package.outputs.sha256 }}`

@@ -25,21 +25,16 @@ NOTARY_PROFILE="devsweep-notary" \
 ```
 The notarized, stapled image is written to `/tmp/devsweep-release/DevSweep.dmg`.
 
-## 3. Publish to Homebrew Cask (One-Time Tap Setup)
-1. Create a public GitHub repo named **`homebrew-tap`** under your GitHub account (`https://github.com/LahiruChathuranga/homebrew-tap`).
-2. Tag and push a release in `DevSweep`:
+## 3. Publish to Homebrew Cask (Self-Hosted Tap in This Repo)
+`Casks/devsweep.rb` lives directly in this repository (same pattern as SwiftDen):
+1. Update `version` and `sha256` in `Casks/devsweep.rb` to match the release DMG, then commit and push.
+2. Publish a GitHub Release (`v0.1.0`) with `DevSweep-0.1.0.dmg` attached.
+3. Anyone on macOS 14+ can install with:
    ```bash
-   git tag v0.1.0
-   git push origin v0.1.0
+   brew tap LahiruChathuranga/devsweep https://github.com/LahiruChathuranga/DevSweep
+   brew install --cask --no-quarantine devsweep
    ```
-   GitHub Actions (`.github/workflows/release.yml`) automatically builds `DevSweep-0.1.0.dmg`, computes its SHA-256, and attaches a ready-to-copy `devsweep.rb` to the GitHub Release.
-3. Copy `devsweep.rb` into `Casks/devsweep.rb` in your `homebrew-tap` repo and push.
-4. Anyone on macOS 14+ can now install with:
-   ```bash
-   brew tap LahiruChathuranga/tap
-   brew install --cask devsweep
-   ```
-   *(Note: if the DMG is unsigned/ad-hoc, users may need `brew install --cask --no-quarantine devsweep` until you sign & notarize with a Developer ID certificate.)*
+   *(Once signed & notarized with a Developer ID certificate, `--no-quarantine` is no longer needed.)*
 
 ## 4. Optional: Auto-Updates with Sparkle 2
 1. Add `https://github.com/sparkle-project/Sparkle` (`from: "2.6.0"`) under `packages:` in `project.yml`.
