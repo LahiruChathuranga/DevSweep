@@ -34,6 +34,13 @@ enum PathSafety {
         "plugin", "kext", "prefpane"
     ]
 
+    /// Rejects non-file URLs, null bytes, and `..` path traversal components.
+    static func checkRawURL(_ url: URL) throws {
+        guard url.isFileURL, !url.path.contains("\0"), !url.pathComponents.contains("..") else {
+            throw SafetyViolation.pathTraversal
+        }
+    }
+
     /// lstat-based type of the item itself (does not follow symlinks). nil when missing.
     static func fileType(at url: URL) -> FileAttributeType? {
         (try? FileManager.default.attributesOfItem(atPath: url.path))?[.type] as? FileAttributeType

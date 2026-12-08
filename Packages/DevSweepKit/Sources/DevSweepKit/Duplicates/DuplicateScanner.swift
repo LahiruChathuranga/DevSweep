@@ -88,10 +88,10 @@ public struct DuplicateScanner: ScanEngine {
                 }
                 guard let values = try? url.resourceValues(forKeys: Set(keys)) else { continue }
                 if values.isDirectory == true {
-                    let name = url.lastPathComponent
-                    if url.resolvingSymlinksInPath().path == libraryPath
-                        || name == "node_modules"
-                        || name == ".git"
+                    let lower = url.lastPathComponent.lowercased()
+                    if url.resolvingSymlinksInPath().path.lowercased() == libraryPath.lowercased()
+                        || lower == "node_modules"
+                        || lower == ".git"
                         || PathSafety.packageExtensions.contains(url.pathExtension.lowercased()) {
                         enumerator.skipDescendants()
                     }
@@ -205,7 +205,7 @@ public struct DuplicateFileGuard: CleanupValidating {
         guard item.locationID.hasPrefix(DuplicateScanner.locationPrefix) else {
             throw SafetyViolation.locationNotAllowed
         }
-        guard !item.url.pathComponents.contains("..") else { throw SafetyViolation.pathTraversal }
+        try PathSafety.checkRawURL(item.url)
         guard let type = PathSafety.fileType(at: item.url) else { throw SafetyViolation.notFound }
         if type == .typeSymbolicLink { throw SafetyViolation.isSymbolicLink }
         guard type == .typeRegular else { throw SafetyViolation.outsideAllowedRoot }
@@ -218,10 +218,11 @@ public struct DuplicateFileGuard: CleanupValidating {
         }
         let between = Array(parts.dropFirst(root.count).dropLast())
         let forbidden = between.enumerated().contains { index, name in
-            name.hasPrefix(".")
-                || name == "node_modules"
-                || name == ".git"
-                || (index == 0 && name == "Library")
+            let lower = name.lowercased()
+            return name.hasPrefix(".")
+                || lower == "node_modules"
+                || lower == ".git"
+                || (index == 0 && lower == "library")
                 || PathSafety.packageExtensions.contains((name as NSString).pathExtension.lowercased())
         }
         guard !forbidden, !resolved.lastPathComponent.hasPrefix(".") else {

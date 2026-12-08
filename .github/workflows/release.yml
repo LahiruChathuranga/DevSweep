@@ -59,19 +59,19 @@ jobs:
             Casks/devsweep.rb > devsweep.rb
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            ${{ steps.package.outputs.dmg }}
-            ${{ steps.package.outputs.dmg }}.sha256
-            devsweep.rb
-          body: |
-            ## DevSweep ${{ github.ref_name }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          DMG="${{ steps.package.outputs.dmg }}"
+          SHA="${{ steps.package.outputs.sha256 }}"
+          gh release create "${GITHUB_REF_NAME}" \
+            "$DMG" "${DMG}.sha256" devsweep.rb \
+            --title "DevSweep ${GITHUB_REF_NAME}" \
+            --notes "### Install via Homebrew
+          \`\`\`bash
+          brew tap LahiruChathuranga/devsweep https://github.com/LahiruChathuranga/DevSweep
+          brew trust lahiruchathuranga/devsweep
+          brew install --cask devsweep
+          \`\`\`
 
-            ### Install via Homebrew
-            ```bash
-            brew tap LahiruChathuranga/devsweep https://github.com/LahiruChathuranga/DevSweep
-            brew install --cask devsweep
-            ```
-
-            **SHA-256:** `${{ steps.package.outputs.sha256 }}`
+          **SHA-256:** \`${SHA}\`"

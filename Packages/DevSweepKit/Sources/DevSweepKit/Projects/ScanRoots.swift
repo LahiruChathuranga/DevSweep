@@ -22,7 +22,7 @@ public enum ScanRootValidator {
         if parts.count <= 1 { throw ScanRootError.tooBroad }
         if parts.starts(with: homeParts) {
             if parts.count == homeParts.count { throw ScanRootError.tooBroad }
-            if parts[homeParts.count] == "Library" { throw ScanRootError.insideLibrary }
+            if parts[homeParts.count].lowercased() == "library" { throw ScanRootError.insideLibrary }
             return resolved
         }
         if parts.starts(with: ["/", "Volumes"]) {

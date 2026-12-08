@@ -275,6 +275,17 @@ struct HistoryView: View {
     }
 
     private func color(forCategoryName name: String) -> Color {
-        StorageCategory.allCases.first { $0.displayName == name }?.color ?? .accentColor
+        if let cat = StorageCategory.allCases.first(where: { $0.displayName == name }) {
+            return cat.color
+        }
+        if let loc = DevLocationCatalog.all.first(where: { $0.name == name }) {
+            return loc.category.color
+        }
+        if let rule = ProjectArtifactRules.all.first(where: { $0.name == name }) {
+            return rule.category.color
+        }
+        if name.localizedCaseInsensitiveContains("simulator") { return StorageCategory.simulators.color }
+        if name.localizedCaseInsensitiveContains("duplicate") { return StorageCategory.largeFiles.color }
+        return .accentColor
     }
 }

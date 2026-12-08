@@ -18,15 +18,24 @@ public protocol ProcessRunning: Sendable {
 }
 
 public struct ProcessRunner: ProcessRunning {
-    public init() {}
+    private let timeout: TimeInterval
+
+    public init(timeout: TimeInterval = 60) {
+        self.timeout = max(1, timeout)
+    }
 
     public func run(executable: URL, arguments: [String]) async throws -> ProcessOutput {
-        let job = Job(executable: executable, arguments: arguments)
-        return try await withCheckedThrowingContinuation { continuation in
-            DispatchQueue.global(qos: .userInitiated).async {
-                do { continuation.resume(returning: try job.run()) }
-                catch { continuation.resume(throwing: error) }
+        try Task.checkCancellation()
+        let job = Job(executable: executable, arguments: arguments, timeout: timeout)
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                DispatchQueue.global(qos: .userInitiated).async {
+                    do { continuation.resume(returning: try job.run()) }
+                    catch { continuation.resume(throwing: error) }
+                }
             }
+        } onCancel: {
+            job.cancel()
         }
     }
 
@@ -34,8 +43,12 @@ public struct ProcessRunner: ProcessRunning {
         let process = Process()
         let out = Pipe()
         let err = Pipe()
+        let timeout: TimeInterval
+        private let lock = NSLock()
+        private var cancelled = false
 
-        init(executable: URL, arguments: [String]) {
+        init(executable: URL, arguments: [String], timeout: TimeInterval) {
+            self.timeout = timeout
             process.executableURL = executable
             process.arguments = arguments
             process.standardOutput = out
@@ -43,8 +56,28 @@ public struct ProcessRunner: ProcessRunning {
             process.standardInput = FileHandle.nullDevice
         }
 
+        func cancel() {
+            lock.withLock {
+                cancelled = true
+                if process.isRunning { process.terminate() }
+            }
+        }
+
         func run() throws -> ProcessOutput {
+            let alreadyCancelled = lock.withLock { cancelled }
+            if alreadyCancelled { throw CancellationError() }
+
             try process.run()
+
+            // Timeout guard so a stalled CoreSimulator daemon cannot wedge a worker thread forever.
+            let timer = DispatchSource.makeTimerSource(queue: DispatchQueue.global())
+            timer.schedule(deadline: .now() + timeout)
+            timer.setEventHandler { [weak self] in
+                self?.cancel()
+            }
+            timer.resume()
+            defer { timer.cancel() }
+
             // Drain stderr concurrently so neither pipe can fill and block the child.
             nonisolated(unsafe) var errData = Data()
             let group = DispatchGroup()
@@ -57,6 +90,10 @@ public struct ProcessRunner: ProcessRunning {
             let outData = out.fileHandleForReading.readDataToEndOfFile()
             group.wait()
             process.waitUntilExit()
+
+            if lock.withLock({ cancelled }) {
+                throw CancellationError()
+            }
             return ProcessOutput(status: process.terminationStatus, stdout: outData,
                                  stderr: String(decoding: errData, as: UTF8.self))
         }

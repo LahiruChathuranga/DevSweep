@@ -52,7 +52,7 @@ public struct SafetyGuard: Sendable {
 
     public func validate(_ item: CleanupItem) throws -> ValidatedItem {
         guard let rule = rules[item.locationID] else { throw SafetyViolation.locationNotAllowed }
-        guard !item.url.pathComponents.contains("..") else { throw SafetyViolation.pathTraversal }
+        try PathSafety.checkRawURL(item.url)
 
         // lstat-based: does not follow symlinks, and sees broken links.
         guard let attributes = try? FileManager.default.attributesOfItem(atPath: item.url.path) else {
@@ -67,7 +67,8 @@ public struct SafetyGuard: Sendable {
         let resolved = standardized.deletingLastPathComponent().resolvingSymlinksInPath()
             .appendingPathComponent(standardized.lastPathComponent)
         let components = resolved.pathComponents
-        if let required = rule.requiredExtension, resolved.pathExtension != required {
+        if let required = rule.requiredExtension,
+           resolved.pathExtension.lowercased() != required.lowercased() {
             throw SafetyViolation.outsideAllowedRoot
         }
 

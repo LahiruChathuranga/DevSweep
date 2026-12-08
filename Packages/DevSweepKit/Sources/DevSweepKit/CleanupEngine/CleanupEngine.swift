@@ -45,9 +45,11 @@ public struct CleanupEngine: CleanupExecuting {
         let confirmedIDs = plan.confirmation?.confirmedItemIDs ?? []
 
         for (index, item) in plan.items.enumerated() {
-            results.append(CleanupItemResult(item: item, outcome: process(item, confirmed: confirmedIDs)))
+            let outcome = await Task.detached(priority: .userInitiated) {
+                self.process(item, confirmed: confirmedIDs)
+            }.value
+            results.append(CleanupItemResult(item: item, outcome: outcome))
             progress?(index + 1, total)
-            await Task.yield()
         }
         let report = CleanupReport(date: now(), results: results)
         DevSweepLog.cleanup.info("Cleanup finished: \(report.trashedCount) trashed, \(report.rejectedCount) rejected, \(report.failedCount) failed")

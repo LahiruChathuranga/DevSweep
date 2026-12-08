@@ -30,10 +30,10 @@ public struct ProjectArtifactScanner: ScanEngine {
 
     public var scannableCount: Int { rules.count }
 
-    static let skippedDirectoryNames: Set<String> = ["Library", ".git", ".Trash", "node_modules", "Applications"]
+    static let skippedDirectoryNamesLowercased: Set<String> = ["library", ".git", ".trash", "node_modules", "applications"]
 
     static func shouldDescend(into name: String) -> Bool {
-        if skippedDirectoryNames.contains(name) { return false }
+        if skippedDirectoryNamesLowercased.contains(name.lowercased()) { return false }
         if name.hasPrefix(".") { return false }
         return !PathSafety.packageExtensions.contains((name as NSString).pathExtension.lowercased())
     }
@@ -128,7 +128,7 @@ public struct ProjectArtifactGuard: CleanupValidating {
     private let home: URL
     private let rootsProvider: @Sendable () -> [URL]
 
-    static let forbiddenAncestors: Set<String> = ["node_modules", ".git", "Library", ".Trash"]
+    static let forbiddenAncestorsLowercased: Set<String> = ["node_modules", ".git", "library", ".trash"]
 
     public init(home: URL = FileManager.default.homeDirectoryForCurrentUser,
                 rootsProvider: @escaping @Sendable () -> [URL],
@@ -140,7 +140,7 @@ public struct ProjectArtifactGuard: CleanupValidating {
 
     public func validate(_ item: CleanupItem) throws -> ValidatedItem {
         guard let rule = rules[item.locationID] else { throw SafetyViolation.locationNotAllowed }
-        guard !item.url.pathComponents.contains("..") else { throw SafetyViolation.pathTraversal }
+        try PathSafety.checkRawURL(item.url)
         guard let type = PathSafety.fileType(at: item.url) else { throw SafetyViolation.notFound }
         if type == .typeSymbolicLink { throw SafetyViolation.isSymbolicLink }
         guard type == .typeDirectory, item.url.lastPathComponent == rule.folderName else {
@@ -167,7 +167,7 @@ public struct ProjectArtifactGuard: CleanupValidating {
             throw SafetyViolation.outsideAllowedRoot
         }
         let between = parts.dropFirst(root.count).dropLast()
-        guard !between.contains(where: { Self.forbiddenAncestors.contains($0) }) else {
+        guard !between.contains(where: { Self.forbiddenAncestorsLowercased.contains($0.lowercased()) }) else {
             throw SafetyViolation.outsideAllowedRoot
         }
         return ValidatedItem(item: item, resolvedURL: resolved)
