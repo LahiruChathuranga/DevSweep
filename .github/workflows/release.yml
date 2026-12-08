@@ -1,0 +1,77 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Run DevSweepKit Tests
+        run: swift test --package-path Packages/DevSweepKit
+
+      - name: Generate Xcode Project
+        run: xcodegen generate
+
+      - name: Build Universal Release App
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          xcodebuild build \
+            -project DevSweep.xcodeproj \
+            -scheme DevSweep \
+            -configuration Release \
+            -derivedDataPath /tmp/devsweep-rel \
+            MARKETING_VERSION="$VERSION" \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Package DMG and Compute SHA-256
+        id: package
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          DMG_NAME="DevSweep-${VERSION}.dmg"
+          STAGING="/tmp/devsweep-dmg-staging"
+          rm -rf "$STAGING"
+          mkdir -p "$STAGING"
+          cp -R /tmp/devsweep-rel/Build/Products/Release/DevSweep.app "$STAGING/"
+          ln -s /Applications "$STAGING/Applications"
+          hdiutil create -volname "DevSweep" -srcfolder "$STAGING" -ov -format UDZO "$DMG_NAME"
+          SHA256="$(shasum -a 256 "$DMG_NAME" | awk '{print $1}')"
+          echo "$SHA256  $DMG_NAME" > "${DMG_NAME}.sha256"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "dmg=$DMG_NAME" >> "$GITHUB_OUTPUT"
+          echo "sha256=$SHA256" >> "$GITHUB_OUTPUT"
+
+      - name: Generate Homebrew Cask File
+        run: |
+          sed \
+            -e "s/version \".*\"/version \"${{ steps.package.outputs.version }}\"/" \
+            -e "s/sha256 \".*\"/sha256 \"${{ steps.package.outputs.sha256 }}\"/" \
+            Packaging/homebrew/devsweep.rb > devsweep.rb
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            ${{ steps.package.outputs.dmg }}
+            ${{ steps.package.outputs.dmg }}.sha256
+            devsweep.rb
+          body: |
+            ## DevSweep ${{ github.ref_name }}
+
+            ### Install via Homebrew
+            ```bash
+            brew tap LahiruChathuranga/tap
+            brew install --cask devsweep
+            ```
+
+            **SHA-256:** `${{ steps.package.outputs.sha256 }}`

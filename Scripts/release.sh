@@ -9,11 +9,12 @@ set -euo pipefail
 #   ./Scripts/release.sh
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+VERSION="${VERSION:-0.1.0}"
 BUILD_DIR="${BUILD_DIR:-/tmp/devsweep-release}"
 ARCHIVE_PATH="$BUILD_DIR/DevSweep.xcarchive"
 EXPORT_DIR="$BUILD_DIR/export"
 APP_PATH="$EXPORT_DIR/DevSweep.app"
-DMG_PATH="$BUILD_DIR/DevSweep.dmg"
+DMG_PATH="$BUILD_DIR/DevSweep-${VERSION}.dmg"
 
 if [[ -z "${DEVELOPMENT_TEAM:-}" || -z "${SIGNING_IDENTITY:-}" ]]; then
   echo "Error: set DEVELOPMENT_TEAM and SIGNING_IDENTITY before running."
@@ -67,4 +68,6 @@ else
   echo "==> Skipping notarization (set NOTARY_PROFILE to enable)."
 fi
 
+SHA256="$(shasum -a 256 "$DMG_PATH" | awk '{print $1}')"
 echo "==> Done! Artifact ready at: $DMG_PATH"
+echo "==> SHA-256 (for Homebrew Cask): $SHA256"

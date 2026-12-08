@@ -56,6 +56,18 @@ DevSweep/
 
 ---
 
+## Install
+
+### Homebrew (macOS 14+)
+```bash
+brew tap LahiruChathuranga/tap
+brew install --cask devsweep
+```
+
+Or download the latest `.dmg` directly from [GitHub Releases](https://github.com/LahiruChathuranga/DevSweep/releases).
+
+---
+
 ## Building from Source
 
 ### Requirements
