@@ -14,6 +14,7 @@ final class AppEnvironment {
     let simulators: SimulatorsViewModel
     let devTools: DevToolsViewModel
     let largeFiles: LargeFilesViewModel
+    let duplicates: DuplicatesViewModel
     let settings: SettingsViewModel
 
     init(storageAnalytics: any StorageAnalyzing,
@@ -30,6 +31,9 @@ final class AppEnvironment {
          largeFilesScanEngine: any ScanEngine,
          largeFilesCleanupEngine: any CleanupExecuting,
          largeFileSettings: LargeFileSettings,
+         duplicatesScanEngine: any ScanEngine,
+         duplicatesCleanupEngine: any CleanupExecuting,
+         duplicateSettings: DuplicateSettings,
          permissionChecker: any PermissionChecking,
          preferencesStore: any AppPreferencesStoring) {
         self.storageAnalytics = storageAnalytics
@@ -52,6 +56,10 @@ final class AppEnvironment {
                                                 cleanupEngine: largeFilesCleanupEngine,
                                                 history: historyStore)
         self.largeFiles = LargeFilesViewModel(scan: largeFilesScan, settings: largeFileSettings)
+        let duplicatesScan = SmartScanViewModel(scanEngine: duplicatesScanEngine,
+                                                cleanupEngine: duplicatesCleanupEngine,
+                                                history: historyStore)
+        self.duplicates = DuplicatesViewModel(scan: duplicatesScan, settings: duplicateSettings)
     }
 
     static func live() -> AppEnvironment {
@@ -88,6 +96,10 @@ final class AppEnvironment {
         let largeFilesScanEngine = LargeFileScanner(home: home, settings: largeFileSettings)
         let largeFilesCleanupEngine = CleanupEngine(safetyGuard: LargeFileGuard(rootsProvider: { [home] }))
 
+        let duplicateSettings = DuplicateSettings()
+        let duplicatesScanEngine = DuplicateScanner(home: home, settings: duplicateSettings)
+        let duplicatesCleanupEngine = CleanupEngine(safetyGuard: DuplicateFileGuard(rootsProvider: { [home] }))
+
         return AppEnvironment(
             storageAnalytics: StorageAnalyticsService(),
             scanEngine: SmartScanService(),
@@ -105,6 +117,9 @@ final class AppEnvironment {
             largeFilesScanEngine: largeFilesScanEngine,
             largeFilesCleanupEngine: largeFilesCleanupEngine,
             largeFileSettings: largeFileSettings,
+            duplicatesScanEngine: duplicatesScanEngine,
+            duplicatesCleanupEngine: duplicatesCleanupEngine,
+            duplicateSettings: duplicateSettings,
             permissionChecker: LocalPermissionChecker(home: home),
             preferencesStore: preferencesStore)
     }

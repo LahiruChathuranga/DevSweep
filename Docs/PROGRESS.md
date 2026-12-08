@@ -117,3 +117,13 @@ Xcode Cleaner: simulators via allow-listed `xcrun simctl`, archives with an expl
 ### Not verified yet
 - Full Disk Access detection, Settings, and Onboarding have not been visually inspected in a running window yet.
 - Licensing / free-tier gating, Duplicates, Docker actions, and AI model manager remain post-MVP / next phase.
+
+## 1.0 Release Prep: Visual Studio UI, Runtime Deletion, Duplicates & Release Pipeline (2026-12-08)
+
+### Built
+- **Visual & Charts Suite**: Interactive two-ring DaisyDisk-style `StorageSunburstView`, Swift Charts `RankedBarChart`, `ProportionalRowBar`, `SelectionImpactBar`, `StalenessBucket` pills, native file icons, and History `RecoveryTimelineChart` + KPI cards.
+- **SwiftDen Floating-Pane & Liquid Glass Studio UI**: Hidden-titlebar draggable window, floating rounded `StudioPane` cards, `GlassPill` top toolbar with Light/Dark/System appearance toggle, `StudioPaneHeader` strips, `DotGridBackground`, and custom `AppIcon` asset catalog.
+- **Simulator Runtime Deletion**: Allow-listed `SimctlCommand.deleteRuntime(identifier:)` (UUID-validated, no shell), `SimulatorService.deleteRuntimes` (re-verifies `deletable == true` right before deleting), checkboxes in `SimulatorsView` with Protected badges on non-deletable runtimes, and permanent-delete confirmation sheet.
+- **Duplicate File Finder**: 3-stage `DuplicateScanner` (exact size → 8 KB edge hash → full streaming SHA-256 via `CryptoKit`), `DuplicateFileGuard`, and `DuplicatesView` / `DuplicatesViewModel` with one-click "Select Extra Copies (Keep Oldest)" — replacing the last placeholder route in the sidebar.
+- **Real-Trash End-to-End QA**: Automated test exercising `ProjectArtifactScanner` + `DuplicateScanner` + `CompositeValidator` + real `FileManagerTrasher`, verifying Trash delivery and untouched originals while cleaning up test Trash items.
+- **Release Pipeline**: Added `Scripts/release.sh` (test, `xcodegen`, signed Release archive, `codesign --verify`, DMG creation, `notarytool` submission, `stapler`) and `Docs/RELEASE.md`.

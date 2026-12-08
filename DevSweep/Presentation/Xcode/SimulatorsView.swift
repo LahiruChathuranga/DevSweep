@@ -39,7 +39,7 @@ struct SimulatorsView: View {
             if let report = model.lastReport {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("\(ByteFormat.string(report.bytesRecovered)) deleted").font(.title2.weight(.semibold))
-                    Text("\(report.removedCount) simulators permanently deleted")
+                    Text("\(report.removedCount) simulator items permanently deleted")
                     if report.failedCount + report.rejectedCount > 0 {
                         Label("\(report.failedCount + report.rejectedCount) simulators were skipped or failed and were left untouched.",
                               systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
@@ -136,7 +136,7 @@ struct SimulatorsView: View {
                 HStack {
                     Text("Installed runtimes · \(model.runtimes.count)").font(.headline)
                     Spacer()
-                    Text("\(ByteFormat.string(model.runtimeBytes)) · remove in Xcode ▸ Settings ▸ Components")
+                    Text("\(ByteFormat.string(model.runtimeBytes)) · deletable runtimes can be removed via simctl")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 if let message = model.runtimeError {
@@ -149,9 +149,20 @@ struct SimulatorsView: View {
                     LazyVGrid(columns: columns, alignment: .leading, spacing: 10) {
                         ForEach(model.runtimes) { runtime in
                             HStack(spacing: 8) {
-                                Text(runtime.displayName)
-                                    .font(.callout.weight(.medium))
-                                    .lineLimit(1)
+                                Toggle(isOn: Binding(
+                                    get: { model.isRuntimeSelected(runtime) },
+                                    set: { _ in model.toggleRuntime(runtime) }
+                                )) {
+                                    HStack(spacing: 6) {
+                                        Text(runtime.displayName)
+                                            .font(.callout.weight(.medium))
+                                            .lineLimit(1)
+                                        if !runtime.deletable {
+                                            tag("Protected", .secondary)
+                                        }
+                                    }
+                                }
+                                .disabled(!model.isRuntimeSelectable(runtime))
                                 Spacer(minLength: 4)
                                 ProportionalRowBar(fraction: Double(runtime.sizeBytes) / Double(maxRuntimeBytes),
                                                    color: .cyan)
@@ -165,26 +176,28 @@ struct SimulatorsView: View {
                 }
             }
         }
+        .disabled(model.phase == .deleting)
     }
 
     private var bottomBar: some View {
         HStack(spacing: 14) {
-            SelectionImpactBar(selectedBytes: model.selectedBytes, totalBytes: model.totalDeviceBytes, tint: .red)
-            Text(model.selection.isEmpty
-                 ? "0 devices · 0 B selected · permanent, not moved to Trash"
-                 : "\(model.selectedDevices.count) devices · \(ByteFormat.string(model.selectedBytes)) selected · permanent")
+            SelectionImpactBar(selectedBytes: model.totalSelectedBytes,
+                               totalBytes: model.totalDeviceBytes + model.runtimeBytes, tint: .red)
+            Text(!model.hasSelection
+                 ? "0 items · 0 B selected · permanent, not moved to Trash"
+                 : "\(model.totalSelectedCount) items · \(ByteFormat.string(model.totalSelectedBytes)) selected · permanent")
                 .font(.callout.monospacedDigit())
                 .foregroundStyle(.secondary)
             Spacer()
-            if !model.selection.isEmpty, model.phase != .deleting {
+            if model.hasSelection, model.phase != .deleting {
                 Button("Clear") { model.clearSelection() }
             }
             if model.phase == .deleting {
                 ProgressView().controlSize(.small)
             } else {
-                Button("Delete Simulators…") { model.requestDelete() }
+                Button("Delete Selected…") { model.requestDelete() }
                     .buttonStyle(.borderedProminent).tint(.red)
-                    .disabled(model.selection.isEmpty)
+                    .disabled(!model.hasSelection)
             }
         }
         .padding(.horizontal, 24).padding(.vertical, 12)
@@ -198,18 +211,45 @@ struct SimulatorConfirmationSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Permanently delete \(model.selectedDevices.count) simulators?")
+            Text("Permanently delete \(model.totalSelectedCount) simulator items?")
                 .font(.title2.weight(.semibold))
-            Text("\(ByteFormat.string(model.selectedBytes)) will be freed. Their installed apps, data and settings are removed and cannot be recovered from the Trash.")
+            Text("\(ByteFormat.string(model.totalSelectedBytes)) will be freed. Deleted simulators and runtimes cannot be recovered from the Trash.")
                 .foregroundStyle(.secondary)
-            List(model.selectedDevices) { device in
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(device.name)
-                        Text(device.runtimeName).font(.caption).foregroundStyle(.secondary)
+            if !model.selectedRuntimes.isEmpty {
+                WarningBanner(
+                    title: "Runtimes selected:",
+                    detail: "Removing a runtime also deletes any simulator devices that depend on it. You can re-download runtimes later in Xcode."
+                )
+            }
+            List {
+                if !model.selectedRuntimes.isEmpty {
+                    Section("Runtimes (\(model.selectedRuntimes.count))") {
+                        ForEach(model.selectedRuntimes) { runtime in
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(runtime.displayName)
+                                    Text("Build \(runtime.build) · \(runtime.identifier)")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Text(ByteFormat.string(runtime.sizeBytes)).monospacedDigit().foregroundStyle(.secondary)
+                            }
+                        }
                     }
-                    Spacer()
-                    Text(ByteFormat.string(device.bytes)).monospacedDigit().foregroundStyle(.secondary)
+                }
+                if !model.selectedDevices.isEmpty {
+                    Section("Devices (\(model.selectedDevices.count))") {
+                        ForEach(model.selectedDevices) { device in
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(device.name)
+                                    Text(device.runtimeName).font(.caption).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Text(ByteFormat.string(device.bytes)).monospacedDigit().foregroundStyle(.secondary)
+                            }
+                        }
+                    }
                 }
             }
             .frame(minHeight: 200)
@@ -221,6 +261,6 @@ struct SimulatorConfirmationSheet: View {
             }
         }
         .padding(24)
-        .frame(width: 560)
+        .frame(width: 580)
     }
 }

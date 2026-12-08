@@ -12,6 +12,7 @@ final class SimulatorsViewModel {
     private(set) var runtimes: [SimulatorRuntime] = []
     private(set) var runtimeError: String?
     private(set) var selection: Set<String> = []
+    private(set) var runtimeSelection: Set<String> = []
     private(set) var lastReport: CleanupReport?
     private(set) var historyError: String?
     var isConfirmationPresented = false
@@ -26,6 +27,11 @@ final class SimulatorsViewModel {
 
     var selectedDevices: [SimulatorDevice] { devices.filter { selection.contains($0.udid) } }
     var selectedBytes: Int64 { selectedDevices.reduce(0) { $0 + $1.bytes } }
+    var selectedRuntimes: [SimulatorRuntime] { runtimes.filter { runtimeSelection.contains($0.identifier) } }
+    var selectedRuntimeBytes: Int64 { selectedRuntimes.reduce(0) { $0 + $1.sizeBytes } }
+    var totalSelectedBytes: Int64 { selectedBytes + selectedRuntimeBytes }
+    var totalSelectedCount: Int { selectedDevices.count + selectedRuntimes.count }
+    var hasSelection: Bool { !selection.isEmpty || !runtimeSelection.isEmpty }
     var unavailableDevices: [SimulatorDevice] { devices.filter { !$0.isAvailable } }
     var totalDeviceBytes: Int64 { devices.reduce(0) { $0 + $1.bytes } }
     var runtimeBytes: Int64 { runtimes.reduce(0) { $0 + $1.sizeBytes } }
@@ -34,6 +40,7 @@ final class SimulatorsViewModel {
         guard phase != .loading, phase != .deleting else { return }
         phase = .loading
         selection = []
+        runtimeSelection = []
         do {
             devices = try await service.listDevices()
         } catch {
@@ -61,14 +68,30 @@ final class SimulatorsViewModel {
         if selection.contains(device.udid) { selection.remove(device.udid) } else { selection.insert(device.udid) }
     }
 
+    func isRuntimeSelectable(_ runtime: SimulatorRuntime) -> Bool { runtime.deletable }
+
+    func isRuntimeSelected(_ runtime: SimulatorRuntime) -> Bool { runtimeSelection.contains(runtime.identifier) }
+
+    func toggleRuntime(_ runtime: SimulatorRuntime) {
+        guard isRuntimeSelectable(runtime) else { return }
+        if runtimeSelection.contains(runtime.identifier) {
+            runtimeSelection.remove(runtime.identifier)
+        } else {
+            runtimeSelection.insert(runtime.identifier)
+        }
+    }
+
     func selectUnavailable() {
         selection = Set(unavailableDevices.filter(isSelectable).map(\.udid))
     }
 
-    func clearSelection() { selection = [] }
+    func clearSelection() {
+        selection = []
+        runtimeSelection = []
+    }
 
     func requestDelete() {
-        guard (phase == .ready || phase == .done), !selection.isEmpty else { return }
+        guard (phase == .ready || phase == .done), hasSelection else { return }
         isConfirmationPresented = true
     }
 
@@ -77,10 +100,22 @@ final class SimulatorsViewModel {
     func confirmDelete() async {
         guard (phase == .ready || phase == .done), isConfirmationPresented else { return }
         isConfirmationPresented = false
-        let chosen = selectedDevices
-        let confirmation = CleanupConfirmation(date: Date(), confirmedItemIDs: Set(chosen.map(\.cleanupID)))
+        let chosenDevices = selectedDevices
+        let chosenRuntimes = selectedRuntimes
+        let confirmedIDs = Set(chosenDevices.map(\.cleanupID) + chosenRuntimes.map(\.cleanupID))
+        let confirmation = CleanupConfirmation(date: Date(), confirmedItemIDs: confirmedIDs)
         phase = .deleting
-        let report = await service.delete(chosen, confirmation: confirmation)
+
+        var combinedResults: [CleanupItemResult] = []
+        if !chosenDevices.isEmpty {
+            let deviceReport = await service.delete(chosenDevices, confirmation: confirmation)
+            combinedResults.append(contentsOf: deviceReport.results)
+        }
+        if !chosenRuntimes.isEmpty {
+            let runtimeReport = await service.deleteRuntimes(chosenRuntimes, confirmation: confirmation)
+            combinedResults.append(contentsOf: runtimeReport.results)
+        }
+        let report = CleanupReport(date: Date(), results: combinedResults)
         lastReport = report
         do {
             try await history.save(report)

@@ -1,0 +1,232 @@
+import SwiftUI
+import AppKit
+import DevSweepKit
+
+struct DuplicatesView: View {
+    @Bindable var model: DuplicatesViewModel
+
+    var body: some View {
+        VStack(spacing: 0) {
+            StudioPaneHeader(
+                "Duplicates",
+                dotColor: model.scan.phase == .scanning ? .accentColor : .orange,
+                badge: model.scan.groups.isEmpty ? nil : "\(model.scan.groups.count) groups · \(ByteFormat.string(model.reclaimableWasteBytes)) extra"
+            ) {
+                Text("SHA-256 verified · Trash recoverable")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+            controlsBar
+            Divider()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    header
+                    switch model.scan.phase {
+                    case .idle:
+                        intro
+                    case .done:
+                        resultCard
+                        if !model.scan.groups.isEmpty { groupList }
+                    default:
+                        groupList
+                    }
+                }
+                .padding(22)
+            }
+            if model.scan.phase == .ready || model.scan.phase == .cleaning || (model.scan.phase == .done && !model.scan.groups.isEmpty) {
+                bottomBar
+            }
+        }
+        .sheet(isPresented: Bindable(model.scan).isConfirmationPresented) {
+            ConfirmationSheet(model: model.scan)
+        }
+    }
+
+    private var controlsBar: some View {
+        HStack(spacing: 12) {
+            HStack(spacing: 6) {
+                Text("Minimum size:")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                Picker("Minimum size", selection: Binding(
+                    get: { model.minimumBytes },
+                    set: { model.setThreshold($0) }
+                )) {
+                    ForEach(DuplicatesViewModel.thresholdOptions, id: \.bytes) { option in
+                        Text(option.label).tag(option.bytes)
+                    }
+                }
+                .labelsHidden()
+                .frame(width: 100)
+                .disabled(model.scan.phase == .scanning || model.scan.phase == .cleaning)
+            }
+
+            Spacer()
+
+            if !model.scan.groups.isEmpty {
+                Button("Select Extra Copies (Keep Oldest)") {
+                    model.selectExtraCopiesKeepingOldest()
+                }
+                .controlSize(.small)
+                .disabled(model.scan.phase == .scanning || model.scan.phase == .cleaning)
+            }
+        }
+        .padding(.horizontal, 22)
+        .padding(.vertical, 10)
+        .background(.background.secondary)
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(headerTitle).font(.system(size: 28, weight: .bold, design: .rounded))
+            Text(headerSubtitle).foregroundStyle(.secondary)
+            if model.scan.phase == .scanning { ProgressView().controlSize(.small).padding(.top, 4) }
+        }
+    }
+
+    private var headerTitle: String {
+        switch model.scan.phase {
+        case .idle: "Find byte-identical duplicates."
+        case .scanning: "Hashing files…"
+        case .ready:
+            model.scan.groups.isEmpty
+                ? "No duplicates found."
+                : "\(ByteFormat.string(model.reclaimableWasteBytes)) in extra copies."
+        case .cleaning: "Moving to Trash…"
+        case .done: "Done."
+        }
+    }
+
+    private var headerSubtitle: String {
+        switch model.scan.phase {
+        case .idle: "Matches by exact size, edge hash, and full SHA-256. Skips ~/Library, hidden folders, .git, and node_modules."
+        case .scanning: "Comparing files of \(ByteFormat.string(model.minimumBytes)) or larger."
+        case .ready: "Nothing is preselected. Use 'Select Extra Copies' to keep the oldest copy in each group."
+        case .cleaning: "\(model.scan.cleanupProgress.done) of \(model.scan.cleanupProgress.total)"
+        case .done: "Removed copies are in the Trash until you empty it."
+        }
+    }
+
+    private var intro: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 10) {
+                Label("Verified by full streaming SHA-256 — never guesses by filename alone.",
+                      systemImage: "checkmark.seal")
+                Label("System folders, ~/Library, app bundles, .git, and node_modules are always skipped.",
+                      systemImage: "checkmark.shield")
+                Label("Every removed copy goes to the Trash so you can restore it with Put Back.",
+                      systemImage: "arrow.uturn.backward")
+                Button("Start Scan") { model.scan.startScan() }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .padding(.top, 6)
+            }
+        }
+    }
+
+    private var resultCard: some View {
+        Card {
+            if let report = model.scan.lastReport {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("\(ByteFormat.string(report.bytesRecovered)) moved to Trash")
+                        .font(.title2.weight(.semibold))
+                    Text("\(report.trashedCount) duplicate copies removed")
+                    if report.failedCount + report.rejectedCount > 0 {
+                        Label("\(report.failedCount + report.rejectedCount) items were skipped or failed.",
+                              systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                    }
+                    Button("Continue") { model.scan.dismissResult() }.padding(.top, 4)
+                }
+            }
+        }
+    }
+
+    private var groupList: some View {
+        VStack(spacing: 12) {
+            ForEach(model.scan.groups) { group in
+                let perFile = group.items.first?.bytes ?? 0
+                let waste = perFile * Int64(max(0, group.items.count - 1))
+                Card(padding: 16) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text(group.location.name).font(.headline)
+                            Spacer()
+                            Text("\(ByteFormat.string(waste)) reclaimable")
+                                .font(.caption.monospacedDigit().weight(.semibold))
+                                .foregroundStyle(.orange)
+                        }
+                        Divider()
+                        ForEach(Array(group.items.enumerated()), id: \.element.id) { index, item in
+                            HStack(spacing: 10) {
+                                Toggle(isOn: Binding(
+                                    get: { model.scan.isSelected(item) },
+                                    set: { _ in model.scan.toggle(item) }
+                                )) {
+                                    HStack(spacing: 8) {
+                                        Image(nsImage: NSWorkspace.shared.icon(forFile: item.url.path))
+                                            .resizable()
+                                            .frame(width: 20, height: 20)
+                                        VStack(alignment: .leading, spacing: 1) {
+                                            HStack(spacing: 6) {
+                                                Text(item.displayName).lineLimit(1).truncationMode(.middle)
+                                                if index == 0 {
+                                                    Text("Oldest")
+                                                        .font(.caption2.weight(.semibold))
+                                                        .padding(.horizontal, 6).padding(.vertical, 1)
+                                                        .background(Color.green.opacity(0.15), in: Capsule())
+                                                        .foregroundStyle(.green)
+                                                }
+                                            }
+                                            Text((item.url.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath)
+                                                .font(.system(.caption2, design: .monospaced))
+                                                .foregroundStyle(.secondary)
+                                                .lineLimit(1).truncationMode(.middle)
+                                        }
+                                    }
+                                }
+                                Spacer()
+                                if let date = item.modificationDate {
+                                    Text(date.formatted(.relative(presentation: .named)))
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
+                                Text(ByteFormat.string(item.bytes))
+                                    .monospacedDigit().foregroundStyle(.secondary)
+                                    .frame(width: 70, alignment: .trailing)
+                                Button {
+                                    NSWorkspace.shared.activateFileViewerSelecting([item.url])
+                                } label: { Image(systemName: "magnifyingglass") }
+                                    .buttonStyle(.borderless).help("Reveal in Finder")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .disabled(model.scan.phase == .cleaning)
+    }
+
+    private var bottomBar: some View {
+        HStack(spacing: 16) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text(model.scan.selection.isEmpty
+                     ? "0 copies selected of \(ByteFormat.string(model.reclaimableWasteBytes)) reclaimable"
+                     : "\(model.scan.selectedItems.count) copies · \(ByteFormat.string(model.scan.selectedBytes)) selected")
+                    .font(.callout.monospacedDigit())
+                    .foregroundStyle(model.scan.selection.isEmpty ? .secondary : .primary)
+                SelectionImpactBar(selectedBytes: model.scan.selectedBytes,
+                                   totalBytes: max(model.reclaimableWasteBytes, 1), tint: .orange)
+            }
+            Spacer()
+            if model.scan.phase == .cleaning {
+                ProgressView().controlSize(.small)
+            } else {
+                Button("Review & Clean…") { model.scan.requestCleanup() }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(model.scan.selection.isEmpty)
+            }
+        }
+        .padding(.horizontal, 24).padding(.vertical, 12)
+        .background(.bar)
+        .overlay(alignment: .top) { Divider() }
+    }
+}

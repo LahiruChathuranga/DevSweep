@@ -31,7 +31,7 @@ public struct SimulatorDevice: Sendable, Identifiable, Equatable {
     public var runtimeName: String { RuntimeName.display(runtimeIdentifier) }
 }
 
-/// Installed simulator runtime (read-only in this version).
+/// Installed simulator runtime (deletable runtimes can be removed via `simctl runtime delete`).
 public struct SimulatorRuntime: Sendable, Identifiable, Equatable {
     public var id: String { identifier }
     public let identifier: String
@@ -52,6 +52,8 @@ public struct SimulatorRuntime: Sendable, Identifiable, Equatable {
         self.deletable = deletable
         self.lastUsedAt = lastUsedAt
     }
+
+    public var cleanupID: String { "runtime:\(identifier)" }
 
     public var displayName: String {
         let base = RuntimeName.display(runtimeIdentifier)
@@ -79,6 +81,7 @@ public enum SimctlCommand: Equatable, Sendable {
     case listDevices
     case listRuntimes
     case deleteDevice(udid: String)
+    case removeRuntime(identifier: String)
 
     public static let executable = URL(fileURLWithPath: "/usr/bin/xcrun")
 
@@ -88,11 +91,18 @@ public enum SimctlCommand: Equatable, Sendable {
         return .deleteDevice(udid: udid)
     }
 
+    /// Builds a runtime delete command, rejecting anything that is not a valid UUID.
+    public static func deleteRuntime(identifier: String) throws -> SimctlCommand {
+        guard UUID(uuidString: identifier) != nil else { throw SafetyViolation.invalidIdentifier }
+        return .removeRuntime(identifier: identifier)
+    }
+
     public var arguments: [String] {
         switch self {
         case .listDevices: ["simctl", "list", "devices", "-j"]
         case .listRuntimes: ["simctl", "runtime", "list", "-j"]
         case .deleteDevice(let udid): ["simctl", "delete", udid]
+        case .removeRuntime(let identifier): ["simctl", "runtime", "delete", identifier]
         }
     }
 }
@@ -108,6 +118,8 @@ public protocol SimulatorServicing: Sendable {
     /// Permanently deletes the confirmed, shut-down devices through `simctl delete`.
     /// This is not recoverable from the Trash.
     func delete(_ devices: [SimulatorDevice], confirmation: CleanupConfirmation?) async -> CleanupReport
+    /// Permanently deletes the confirmed, deletable runtimes through `simctl runtime delete`.
+    func deleteRuntimes(_ runtimes: [SimulatorRuntime], confirmation: CleanupConfirmation?) async -> CleanupReport
 }
 
 public struct SimulatorService: SimulatorServicing {
@@ -250,6 +262,46 @@ public struct SimulatorService: SimulatorServicing {
         let report = CleanupReport(date: now(), results: results)
         DevSweepLog.cleanup.info("Simulator cleanup: \(report.removedCount) deleted, \(report.rejectedCount) rejected, \(report.failedCount) failed")
         return report
+    }
+
+    public func deleteRuntimes(_ runtimes: [SimulatorRuntime], confirmation: CleanupConfirmation?) async -> CleanupReport {
+        let confirmed = confirmation?.confirmedItemIDs ?? []
+        let current = try? await listRuntimes()
+        let currentByID = current.map { Dictionary($0.map { ($0.identifier, $0) }, uniquingKeysWith: { first, _ in first }) }
+        var results: [CleanupItemResult] = []
+
+        for runtime in runtimes {
+            let item = CleanupItem(url: URL(fileURLWithPath: "/Library/Developer/CoreSimulator/Images/\(runtime.identifier)"),
+                                   locationID: "sim.runtime",
+                                   locationName: "Simulator Runtime",
+                                   category: .simulators,
+                                   bytes: runtime.sizeBytes,
+                                   fileCount: 0,
+                                   modificationDate: runtime.lastUsedAt)
+            results.append(CleanupItemResult(item: item, outcome: await deleteOneRuntime(runtime, confirmed: confirmed, current: currentByID)))
+        }
+        let report = CleanupReport(date: now(), results: results)
+        DevSweepLog.cleanup.info("Simulator runtime cleanup: \(report.removedCount) deleted, \(report.rejectedCount) rejected, \(report.failedCount) failed")
+        return report
+    }
+
+    private func deleteOneRuntime(_ runtime: SimulatorRuntime, confirmed: Set<String>,
+                                  current: [String: SimulatorRuntime]?) async -> CleanupOutcome {
+        guard confirmed.contains(runtime.cleanupID) else { return .rejected(.notConfirmed) }
+        guard let command = try? SimctlCommand.deleteRuntime(identifier: runtime.identifier) else {
+            return .rejected(.invalidIdentifier)
+        }
+        guard let current else { return .failed("Could not verify runtime state.") }
+        guard let live = current[runtime.identifier] else { return .rejected(.notFound) }
+        guard live.deletable else { return .rejected(.locationNotAllowed) }
+        do {
+            _ = try await run(command)
+            return .deleted
+        } catch SimulatorError.commandFailed(let message) {
+            return .failed(message.isEmpty ? "simctl runtime delete failed" : message)
+        } catch {
+            return .failed(error.localizedDescription)
+        }
     }
 
     private func listDevicesWithoutSizes() async throws -> [String: String] {

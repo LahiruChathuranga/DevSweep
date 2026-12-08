@@ -165,6 +165,8 @@ struct RootView: View {
             scanPill(model: environment.devTools.scan)
         case .largeFiles:
             scanPill(model: environment.largeFiles.scan)
+        case .duplicates:
+            scanPill(model: environment.duplicates.scan)
         case .xcode:
             if xcodeTab == .simulators {
                 HStack(spacing: 6) {
@@ -182,12 +184,12 @@ struct RootView: View {
                     .buttonStyle(.plain)
                     .disabled(environment.simulators.phase == .loading || environment.simulators.phase == .deleting)
 
-                    if !environment.simulators.selection.isEmpty {
+                    if environment.simulators.hasSelection {
                         Button {
                             environment.simulators.clearSelection()
                         } label: {
                             GlassPill {
-                                Text("Clear (\(environment.simulators.selection.count))")
+                                Text("Clear (\(environment.simulators.totalSelectedCount))")
                                     .font(.caption.weight(.medium))
                             }
                         }
@@ -263,6 +265,8 @@ struct RootView: View {
             return "\(environment.devTools.roots.count) folders"
         case .largeFiles:
             return "≥ \(ByteFormat.string(environment.largeFiles.minimumBytes))"
+        case .duplicates:
+            return "≥ \(ByteFormat.string(environment.duplicates.minimumBytes))"
         case .history:
             return environment.history.totalBytes > 0 ? ByteFormat.string(environment.history.totalBytes) + " recovered" : nil
         default:
@@ -386,7 +390,7 @@ struct RootView: View {
         case .xcode: return "Caches & Simulators"
         case .developerTools: return "Project artifacts"
         case .largeFiles: return "Oversized files"
-        case .duplicates: return "Planned"
+        case .duplicates: return "SHA-256 duplicates"
         case .history:
             let bytes = environment.history.totalBytes
             return bytes > 0 ? "\(ByteFormat.string(bytes)) freed" : "Cleanup log"
@@ -463,12 +467,12 @@ struct RootView: View {
             DevToolsView(model: environment.devTools)
         case .largeFiles:
             LargeFilesView(model: environment.largeFiles)
+        case .duplicates:
+            DuplicatesView(model: environment.duplicates)
         case .history:
             HistoryView()
         case .settings:
             SettingsView(model: environment.settings)
-        case let route:
-            ComingSoonView(route: route)
         }
     }
     private func openSmartScan(autoStart: Bool) {

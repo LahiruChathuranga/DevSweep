@@ -12,8 +12,10 @@ private final class StubSimulatorService: SimulatorServicing, @unchecked Sendabl
     var failDevices = false
     var failRuntimes = false
     private var _deleted: [[String]] = []
+    private var _deletedRuntimes: [[String]] = []
     private var _confirmations: [CleanupConfirmation?] = []
     var deleted: [[String]] { lock.withLock { _deleted } }
+    var deletedRuntimes: [[String]] { lock.withLock { _deletedRuntimes } }
     var confirmations: [CleanupConfirmation?] { lock.withLock { _confirmations } }
 
     init(devices: [SimulatorDevice]) { self.devices = devices }
@@ -36,6 +38,20 @@ private final class StubSimulatorService: SimulatorServicing, @unchecked Sendabl
             CleanupItemResult(item: CleanupItem(url: $0.directory, locationID: "sim.coreSimulator",
                                                 locationName: "Simulator", category: .simulators,
                                                 bytes: $0.bytes, fileCount: 0, modificationDate: nil),
+                              outcome: .deleted)
+        })
+    }
+    func deleteRuntimes(_ toDelete: [SimulatorRuntime], confirmation: CleanupConfirmation?) async -> CleanupReport {
+        lock.withLock {
+            _deletedRuntimes.append(toDelete.map(\.identifier))
+            _confirmations.append(confirmation)
+            runtimes.removeAll { r in toDelete.contains { $0.identifier == r.identifier } }
+        }
+        return CleanupReport(date: Date(), results: toDelete.map {
+            CleanupItemResult(item: CleanupItem(url: URL(fileURLWithPath: "/Library/Developer/CoreSimulator/Images/\($0.identifier)"),
+                                                locationID: "sim.runtime",
+                                                locationName: "Simulator Runtime", category: .simulators,
+                                                bytes: $0.sizeBytes, fileCount: 0, modificationDate: nil),
                               outcome: .deleted)
         })
     }
@@ -197,6 +213,30 @@ struct SimulatorsViewModelTests {
         await model.confirmDelete()
         #expect(service.deleted.count == 2)
         #expect(model.devices.isEmpty)
+    }
+
+    @Test func deletableRuntimeCanBeSelectedAndDeletedWhileProtectedCannot() async {
+        let deletableID = "11111111-1111-1111-1111-111111111111"
+        let protectedID = "22222222-2222-2222-2222-222222222222"
+        let (model, service, _) = make([])
+        service.runtimes = [
+            SimulatorRuntime(identifier: deletableID, runtimeIdentifier: "com.apple.CoreSimulator.SimRuntime.iOS-17-5",
+                             version: "17.5", build: "21F79", sizeBytes: 7_000_000_000, deletable: true, lastUsedAt: nil),
+            SimulatorRuntime(identifier: protectedID, runtimeIdentifier: "com.apple.CoreSimulator.SimRuntime.iOS-26-0",
+                             version: "26.0", build: "23A1", sizeBytes: 9_000_000_000, deletable: false, lastUsedAt: nil)
+        ]
+        await model.load()
+        model.toggleRuntime(service.runtimes[1])
+        #expect(!model.hasSelection)
+
+        model.toggleRuntime(service.runtimes[0])
+        #expect(model.isRuntimeSelected(service.runtimes[0]))
+        #expect(model.totalSelectedBytes == 7_000_000_000)
+
+        model.requestDelete()
+        await model.confirmDelete()
+        #expect(service.deletedRuntimes == [[deletableID]])
+        #expect(model.runtimes.map(\.identifier) == [protectedID])
     }
 
     @Test func historyFailureIsSurfaced() async {
