@@ -19,10 +19,13 @@ final class SimulatorsViewModel {
 
     private let service: any SimulatorServicing
     private let history: any CleanupHistoryStoring
+    private let onHistoryUpdated: (@MainActor () async -> Void)?
 
-    init(service: any SimulatorServicing, history: any CleanupHistoryStoring) {
+    init(service: any SimulatorServicing, history: any CleanupHistoryStoring,
+         onHistoryUpdated: (@MainActor () async -> Void)? = nil) {
         self.service = service
         self.history = history
+        self.onHistoryUpdated = onHistoryUpdated
     }
 
     var selectedDevices: [SimulatorDevice] { devices.filter { selection.contains($0.udid) } }
@@ -120,6 +123,7 @@ final class SimulatorsViewModel {
         do {
             try await history.save(report)
             historyError = nil
+            await onHistoryUpdated?()
         } catch {
             historyError = "Deletion finished, but it could not be saved to history."
         }

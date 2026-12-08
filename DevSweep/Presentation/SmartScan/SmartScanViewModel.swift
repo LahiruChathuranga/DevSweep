@@ -28,14 +28,17 @@ final class SmartScanViewModel {
     private let cleanupEngine: any CleanupExecuting
     private let history: any CleanupHistoryStoring
     private let xcodeMonitor: (any XcodeProcessMonitoring)?
+    private let onHistoryUpdated: (@MainActor () async -> Void)?
     private var scanTask: Task<Void, Never>?
 
     init(scanEngine: any ScanEngine, cleanupEngine: any CleanupExecuting, history: any CleanupHistoryStoring,
-         xcodeMonitor: (any XcodeProcessMonitoring)? = nil) {
+         xcodeMonitor: (any XcodeProcessMonitoring)? = nil,
+         onHistoryUpdated: (@MainActor () async -> Void)? = nil) {
         self.scanEngine = scanEngine
         self.cleanupEngine = cleanupEngine
         self.history = history
         self.xcodeMonitor = xcodeMonitor
+        self.onHistoryUpdated = onHistoryUpdated
     }
 
     func refreshXcodeStatus() { isXcodeRunning = xcodeMonitor?.isXcodeRunning ?? false }
@@ -122,6 +125,7 @@ final class SmartScanViewModel {
         lastReport = report
         do {
             try await history.save(report)
+            await onHistoryUpdated?()
         } catch {
             historyError = "Cleanup finished, but it could not be saved to history."
         }

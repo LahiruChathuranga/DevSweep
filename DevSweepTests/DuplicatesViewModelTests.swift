@@ -55,5 +55,25 @@ struct DuplicatesViewModelTests {
         #expect(scan.isSelected(i2))
         #expect(scan.isSelected(i3))
         #expect(scan.selectedBytes == 20_000)
+        #expect(!model.hasFullySelectedGroup)
+
+        scan.toggle(i1)
+        #expect(model.hasFullySelectedGroup)
+    }
+
+    @Test func singleRemainingItemIsFilteredOutOfActiveGroups() async throws {
+        let loc = DevLocation(id: "duplicate.single", name: "solo.jpg (2 copies)", category: .largeFiles,
+                              relativePath: "", reclaimClass: .reviewRequired, summary: "", itemMode: .children)
+        let solo = CleanupItem(url: URL(fileURLWithPath: "/t/solo.jpg"), locationID: loc.id, locationName: "Duplicate",
+                               category: .largeFiles, bytes: 10_000, fileCount: 1, modificationDate: nil)
+        let scan = SmartScanViewModel(scanEngine: StaticBatchesScan(batches: [ScanBatch(location: loc, items: [solo])]),
+                                      cleanupEngine: NoopDuplicateCleanup(),
+                                      history: NoopDuplicateHistory())
+        let model = DuplicatesViewModel(scan: scan, settings: DuplicateSettings())
+        scan.startScan()
+        for _ in 0..<200 where scan.phase != .ready { try await Task.sleep(for: .milliseconds(10)) }
+
+        #expect(model.activeGroups.isEmpty)
+        #expect(model.reclaimableWasteBytes == 0)
     }
 }

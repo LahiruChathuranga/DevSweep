@@ -482,22 +482,3 @@ struct RootView: View {
         }
     }
 }
-
-/// Honest placeholder for screens that are not built yet.
-struct ComingSoonView: View {
-    let route: AppRoute
-
-    var body: some View {
-        VStack(spacing: 0) {
-            StudioPaneHeader(route.title, dotColor: .secondary, badge: route.plannedPhase)
-            ZStack {
-                DotGridBackground()
-                ContentUnavailableView {
-                    Label(route.title, systemImage: route.symbol)
-                } description: {
-                    Text("Not built yet. Planned for \(route.plannedPhase).")
-                }
-            }
-        }
-    }
-}

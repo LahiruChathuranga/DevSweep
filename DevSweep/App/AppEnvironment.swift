@@ -36,16 +36,21 @@ final class AppEnvironment {
          duplicateSettings: DuplicateSettings,
          permissionChecker: any PermissionChecking,
          preferencesStore: any AppPreferencesStoring) {
+        let historyVM = HistoryViewModel(store: historyStore)
+        let reloadHistory: @MainActor () async -> Void = { await historyVM.load() }
+
         self.storageAnalytics = storageAnalytics
         self.overview = OverviewViewModel(analytics: storageAnalytics)
+        self.history = historyVM
         self.smartScan = SmartScanViewModel(scanEngine: scanEngine, cleanupEngine: cleanupEngine,
-                                            history: historyStore)
-        self.history = HistoryViewModel(store: historyStore)
+                                            history: historyStore, onHistoryUpdated: reloadHistory)
         self.xcodeScan = SmartScanViewModel(scanEngine: xcodeScanEngine, cleanupEngine: xcodeCleanupEngine,
-                                            history: historyStore, xcodeMonitor: xcodeMonitor)
-        self.simulators = SimulatorsViewModel(service: simulatorService, history: historyStore)
+                                            history: historyStore, xcodeMonitor: xcodeMonitor,
+                                            onHistoryUpdated: reloadHistory)
+        self.simulators = SimulatorsViewModel(service: simulatorService, history: historyStore,
+                                              onHistoryUpdated: reloadHistory)
         let devToolsScan = SmartScanViewModel(scanEngine: devToolsScanEngine, cleanupEngine: devToolsCleanupEngine,
-                                              history: historyStore)
+                                              history: historyStore, onHistoryUpdated: reloadHistory)
         self.devTools = DevToolsViewModel(scan: devToolsScan, rootsStore: scanRootsStore)
         self.settings = SettingsViewModel(permissions: permissionChecker,
                                           preferences: preferencesStore,
@@ -54,11 +59,11 @@ final class AppEnvironment {
                                           history: historyStore)
         let largeFilesScan = SmartScanViewModel(scanEngine: largeFilesScanEngine,
                                                 cleanupEngine: largeFilesCleanupEngine,
-                                                history: historyStore)
+                                                history: historyStore, onHistoryUpdated: reloadHistory)
         self.largeFiles = LargeFilesViewModel(scan: largeFilesScan, settings: largeFileSettings)
         let duplicatesScan = SmartScanViewModel(scanEngine: duplicatesScanEngine,
                                                 cleanupEngine: duplicatesCleanupEngine,
-                                                history: historyStore)
+                                                history: historyStore, onHistoryUpdated: reloadHistory)
         self.duplicates = DuplicatesViewModel(scan: duplicatesScan, settings: duplicateSettings)
     }
 

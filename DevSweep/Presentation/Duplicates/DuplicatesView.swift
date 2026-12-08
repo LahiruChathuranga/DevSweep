@@ -10,7 +10,7 @@ struct DuplicatesView: View {
             StudioPaneHeader(
                 "Duplicates",
                 dotColor: model.scan.phase == .scanning ? .accentColor : .orange,
-                badge: model.scan.groups.isEmpty ? nil : "\(model.scan.groups.count) groups · \(ByteFormat.string(model.reclaimableWasteBytes)) extra"
+                badge: model.activeGroups.isEmpty ? nil : "\(model.activeGroups.count) groups · \(ByteFormat.string(model.reclaimableWasteBytes)) extra"
             ) {
                 Text("SHA-256 verified · Trash recoverable")
                     .font(.caption2)
@@ -26,14 +26,20 @@ struct DuplicatesView: View {
                         intro
                     case .done:
                         resultCard
-                        if !model.scan.groups.isEmpty { groupList }
+                        if !model.activeGroups.isEmpty { groupList }
                     default:
+                        if model.hasFullySelectedGroup {
+                            WarningBanner(
+                                title: "All copies selected.",
+                                detail: "Every copy in at least one duplicate group is checked. Uncheck one copy per group if you want to keep the file."
+                            )
+                        }
                         groupList
                     }
                 }
                 .padding(22)
             }
-            if model.scan.phase == .ready || model.scan.phase == .cleaning || (model.scan.phase == .done && !model.scan.groups.isEmpty) {
+            if model.scan.phase == .ready || model.scan.phase == .cleaning || (model.scan.phase == .done && !model.activeGroups.isEmpty) {
                 bottomBar
             }
         }
@@ -63,7 +69,7 @@ struct DuplicatesView: View {
 
             Spacer()
 
-            if !model.scan.groups.isEmpty {
+            if !model.activeGroups.isEmpty {
                 Button("Select Extra Copies (Keep Oldest)") {
                     model.selectExtraCopiesKeepingOldest()
                 }
@@ -89,7 +95,7 @@ struct DuplicatesView: View {
         case .idle: "Find byte-identical duplicates."
         case .scanning: "Hashing files…"
         case .ready:
-            model.scan.groups.isEmpty
+            model.activeGroups.isEmpty
                 ? "No duplicates found."
                 : "\(ByteFormat.string(model.reclaimableWasteBytes)) in extra copies."
         case .cleaning: "Moving to Trash…"
@@ -143,7 +149,7 @@ struct DuplicatesView: View {
 
     private var groupList: some View {
         VStack(spacing: 12) {
-            ForEach(model.scan.groups) { group in
+            ForEach(model.activeGroups) { group in
                 let perFile = group.items.first?.bytes ?? 0
                 let waste = perFile * Int64(max(0, group.items.count - 1))
                 Card(padding: 16) {

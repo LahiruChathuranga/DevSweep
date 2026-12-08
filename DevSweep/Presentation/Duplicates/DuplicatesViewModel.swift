@@ -26,9 +26,19 @@ final class DuplicatesViewModel {
         self.minimumBytes = settings.minimumBytes
     }
 
+    /// Only groups that still have at least 2 copies remaining.
+    var activeGroups: [ScanGroup] {
+        scan.groups.filter { $0.items.count >= 2 }
+    }
+
+    /// True if the user manually selected every single copy in at least one duplicate group.
+    var hasFullySelectedGroup: Bool {
+        activeGroups.contains { scan.isGroupFullySelected($0) }
+    }
+
     /// Total reclaimable waste (assuming at least one copy in every group is kept).
     var reclaimableWasteBytes: Int64 {
-        scan.groups.reduce(0) { sum, group in
+        activeGroups.reduce(0) { sum, group in
             let sorted = group.items
             guard sorted.count > 1, let first = sorted.first else { return sum }
             return sum + first.bytes * Int64(sorted.count - 1)
@@ -38,7 +48,7 @@ final class DuplicatesViewModel {
     /// Selects every duplicate copy EXCEPT the oldest copy in each group so at least one copy is always kept.
     func selectExtraCopiesKeepingOldest() {
         scan.clearSelection()
-        for group in scan.groups {
+        for group in activeGroups {
             for extra in group.items.dropFirst() {
                 scan.toggle(extra)
             }
