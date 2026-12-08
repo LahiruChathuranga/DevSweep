@@ -67,8 +67,10 @@ DevSweep/
 ### Homebrew (macOS 14+)
 ```bash
 brew tap LahiruChathuranga/devsweep https://github.com/LahiruChathuranga/DevSweep
-brew install --cask --no-quarantine devsweep
+brew install --cask devsweep
 ```
+
+> **Note:** Until builds are notarized with a Developer ID certificate, if macOS Gatekeeper warns on first launch, run `xattr -cr /Applications/DevSweep.app` (or right-click `DevSweep.app` → **Open**).
 
 Or download the latest `.dmg` directly from [GitHub Releases](https://github.com/LahiruChathuranga/DevSweep/releases).
 

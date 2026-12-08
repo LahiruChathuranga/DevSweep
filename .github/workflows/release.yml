@@ -71,7 +71,7 @@ jobs:
             ### Install via Homebrew
             ```bash
             brew tap LahiruChathuranga/devsweep https://github.com/LahiruChathuranga/DevSweep
-            brew install --cask --no-quarantine devsweep
+            brew install --cask devsweep
             ```
 
             **SHA-256:** `${{ steps.package.outputs.sha256 }}`

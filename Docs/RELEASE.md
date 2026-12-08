@@ -32,9 +32,9 @@ The notarized, stapled image is written to `/tmp/devsweep-release/DevSweep.dmg`.
 3. Anyone on macOS 14+ can install with:
    ```bash
    brew tap LahiruChathuranga/devsweep https://github.com/LahiruChathuranga/DevSweep
-   brew install --cask --no-quarantine devsweep
+   brew install --cask devsweep
    ```
-   *(Once signed & notarized with a Developer ID certificate, `--no-quarantine` is no longer needed.)*
+   *(If distributing unsigned, users can clear Gatekeeper with `xattr -cr /Applications/DevSweep.app` until you sign & notarize with a Developer ID certificate.)*
 
 ## 4. Optional: Auto-Updates with Sparkle 2
 1. Add `https://github.com/sparkle-project/Sparkle` (`from: "2.6.0"`) under `packages:` in `project.yml`.
