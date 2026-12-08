@@ -13,6 +13,12 @@
 
 DevSweep helps you see exactly where developer gigabytes go — Xcode DerivedData, Archives, Simulator Devices & Runtimes, `node_modules`, CocoaPods, Gradle, Flutter, SwiftPM, Python `.venv`, large files, and byte-identical duplicates — and clear them safely without ever touching your source code.
 
+### Dark Mode
+![DevSweep Dark Mode](Docs/screenshots/overview-dark.png)
+
+### Light Mode
+![DevSweep Light Mode](Docs/screenshots/overview-light.png)
+
 ---
 
 ## Safety Guarantees
