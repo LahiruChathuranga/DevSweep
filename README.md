@@ -21,6 +21,21 @@ DevSweep helps you see exactly where developer gigabytes go — Xcode DerivedDat
 
 ---
 
+## Install
+
+### Homebrew (macOS 14+)
+```bash
+brew tap LahiruChathuranga/devsweep https://github.com/LahiruChathuranga/DevSweep
+brew trust lahiruchathuranga/devsweep
+brew install --cask devsweep
+```
+
+> **Note:** Until builds are notarized with a Developer ID certificate, if macOS Gatekeeper warns on first launch, run `xattr -cr /Applications/DevSweep.app` (or right-click `DevSweep.app` → **Open**).
+
+Or download the latest `.dmg` directly from [GitHub Releases](https://github.com/LahiruChathuranga/DevSweep/releases).
+
+---
+
 ## Safety Guarantees
 
 Disk cleaners earn trust through restraint. DevSweep is engineered around strict invariants:
@@ -56,23 +71,10 @@ DevSweep/
 ├── Packages/DevSweepKit/     # Pure Swift 6 core (scanners, guards, cleanup engine, SwiftData history)
 ├── DevSweep/                 # Native macOS SwiftUI + Swift Charts app
 ├── DevSweepTests/            # App ViewModel & layout unit tests
+├── Casks/devsweep.rb         # Self-hosted Homebrew Cask definition
 ├── Scripts/release.sh        # Signed Release archive, DMG & notarization pipeline
-└── Docs/                     # Progress log and release guide
+└── Docs/                     # Screenshots, progress log, and release guide
 ```
-
----
-
-## Install
-
-### Homebrew (macOS 14+)
-```bash
-brew tap LahiruChathuranga/devsweep https://github.com/LahiruChathuranga/DevSweep
-brew install --cask devsweep
-```
-
-> **Note:** Until builds are notarized with a Developer ID certificate, if macOS Gatekeeper warns on first launch, run `xattr -cr /Applications/DevSweep.app` (or right-click `DevSweep.app` → **Open**).
-
-Or download the latest `.dmg` directly from [GitHub Releases](https://github.com/LahiruChathuranga/DevSweep/releases).
 
 ---
 
