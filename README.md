@@ -1,3 +1,7 @@
+<p align="left">
+  <img src="DevSweep/Assets.xcassets/AppIcon.appiconset/AppIcon-256.png" width="80" height="80" alt="DevSweep App Icon" />
+</p>
+
 # DevSweep
 
 **A calm, native macOS disk-cleanup and storage-intelligence app built exclusively for developers.**
