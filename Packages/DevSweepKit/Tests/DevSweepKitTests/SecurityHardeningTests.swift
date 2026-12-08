@@ -61,4 +61,25 @@ struct SecurityHardeningTests {
             Issue.record("Unexpected error: \(error)")
         }
     }
+
+    @Test func updateCheckerValidatesSemverAndTrustedReleaseURLs() {
+        #expect(UpdateCheckerService.isNewerVersion("0.2.0", than: "0.1.0"))
+        #expect(UpdateCheckerService.isNewerVersion("v0.1.1", than: "0.1.0"))
+        #expect(UpdateCheckerService.isNewerVersion("1.0.0", than: "0.9.9"))
+        #expect(!UpdateCheckerService.isNewerVersion("0.1.0", than: "0.1.0"))
+        #expect(!UpdateCheckerService.isNewerVersion("0.0.9", than: "0.1.0"))
+
+        #expect(UpdateCheckerService.isTrustedReleaseURL(
+            URL(string: "https://github.com/LahiruChathuranga/DevSweep/releases/tag/v0.2.0")!
+        ))
+        #expect(!UpdateCheckerService.isTrustedReleaseURL(
+            URL(string: "http://github.com/LahiruChathuranga/DevSweep/releases/tag/v0.2.0")!
+        ))
+        #expect(!UpdateCheckerService.isTrustedReleaseURL(
+            URL(string: "https://evil.example.com/LahiruChathuranga/DevSweep/releases/tag/v0.2.0")!
+        ))
+        #expect(!UpdateCheckerService.isTrustedReleaseURL(
+            URL(string: "https://github.com/OtherUser/DevSweep/releases/tag/v0.2.0")!
+        ))
+    }
 }

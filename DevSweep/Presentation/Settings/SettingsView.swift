@@ -16,6 +16,7 @@ struct SettingsView: View {
                     permissionsCard
                     projectFoldersCard
                     largeFilesCard
+                    updatesCard
                     safetyAndDataCard
                 }
                 .padding(22)
@@ -150,6 +151,30 @@ struct SettingsView: View {
                     }
                     .labelsHidden()
                     .frame(width: 120)
+                }
+            }
+        }
+    }
+
+    private var updatesCard: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Label("Updates", systemImage: "arrow.triangle.2.circlepath")
+                        .font(.headline)
+                    Spacer()
+                    Text("v\(UpdateCheckerService.currentAppVersion)")
+                        .font(.caption.monospacedDigit())
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Color.primary.opacity(0.07), in: Capsule())
+                        .foregroundStyle(.secondary)
+                }
+                Text("DevSweep never phones home in the background. Click below to check GitHub Releases, or update via `brew upgrade --cask devsweep`.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                Button("Check for Updates…") {
+                    Task { await UpdateCheckerService.presentUpdateCheckAlert() }
                 }
             }
         }

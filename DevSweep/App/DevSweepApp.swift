@@ -13,5 +13,12 @@ struct DevSweepApp: App {
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1180, height: 760)
+        .commands {
+            CommandGroup(after: .appInfo) {
+                Button("Check for Updates…") {
+                    Task { await UpdateCheckerService.presentUpdateCheckAlert() }
+                }
+            }
+        }
     }
 }
