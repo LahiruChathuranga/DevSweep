@@ -175,6 +175,7 @@ struct StorageSunburstView: View {
                         .padding(.vertical, 6)
                         .background(isHighlighted ? total.category.color.opacity(0.12) : .clear,
                                     in: RoundedRectangle(cornerRadius: 8))
+                        .contentShape(RoundedRectangle(cornerRadius: 8))
                     }
                     .buttonStyle(.plain)
                     .disabled(!canNavigate)

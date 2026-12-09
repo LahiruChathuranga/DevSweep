@@ -117,10 +117,17 @@ struct OverviewView: View {
                     CardEyebrow("Potential Cleanup")
                     Spacer()
                     if summary.potentialCleanupBytes > 0 {
-                        Button("Review in Smart Scan ›") { onNavigate(.smartScan) }
-                            .buttonStyle(.plain)
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(Color.accentColor)
+                        Button {
+                            onNavigate(.smartScan)
+                        } label: {
+                            Text("Review in Smart Scan ›")
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(Color.accentColor)
+                                .padding(.vertical, 3)
+                                .padding(.horizontal, 6)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
                 Text(ByteFormat.string(summary.potentialCleanupBytes))

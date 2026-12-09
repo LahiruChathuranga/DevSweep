@@ -104,6 +104,7 @@ struct LargeFilesView: View {
             .background(isSelected ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.12),
                         in: Capsule())
             .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
+            .contentShape(Capsule())
     }
 
     private var header: some View {

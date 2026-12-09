@@ -106,12 +106,17 @@ struct MenuBarView: View {
             Divider()
 
             HStack {
-                Button("Open DevSweep") {
+                Button {
                     openMain(route: .overview, autoStartSmartScan: false)
+                } label: {
+                    Text("Open DevSweep")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(Color.accentColor)
+                        .padding(.vertical, 4)
+                        .padding(.horizontal, 6)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .font(.caption.weight(.medium))
-                .foregroundStyle(Color.accentColor)
 
                 Spacer()
 
@@ -120,18 +125,25 @@ struct MenuBarView: View {
                 } label: {
                     Image(systemName: "arrow.clockwise")
                         .font(.caption)
+                        .frame(width: 24, height: 24)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .disabled(environment.overview.isScanning)
                 .help("Rescan disk")
 
-                Button("Quit") {
+                Button {
                     NSApp.terminate(nil)
+                } label: {
+                    Text("Quit")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .padding(.vertical, 4)
+                        .padding(.horizontal, 6)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .padding(.leading, 8)
+                .padding(.leading, 4)
             }
         }
         .padding(14)

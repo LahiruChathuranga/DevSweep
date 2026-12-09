@@ -202,7 +202,8 @@ struct SmartScanView: View {
                                     Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
                                         .font(.caption.weight(.semibold))
                                         .foregroundStyle(.secondary)
-                                        .frame(width: 14, height: 18)
+                                        .frame(width: 22, height: 22)
+                                        .contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain)
                             }
