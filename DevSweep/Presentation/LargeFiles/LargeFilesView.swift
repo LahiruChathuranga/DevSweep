@@ -20,6 +20,15 @@ struct LargeFilesView: View {
                     switch model.scan.phase {
                     case .idle:
                         intro
+                    case .cleaning:
+                        CleaningProgressCard(
+                            title: "Moving files to Trash…",
+                            done: model.scan.cleanupProgress.done,
+                            total: model.scan.cleanupProgress.total,
+                            currentItemName: model.scan.cleaningItemName,
+                            totalBytes: model.scan.cleaningTotalBytes,
+                            tint: .purple
+                        )
                     case .done:
                         resultCard
                         if !model.allItems.isEmpty {
@@ -145,23 +154,18 @@ struct LargeFilesView: View {
         }
     }
 
+    @ViewBuilder
     private var resultCard: some View {
-        Card {
-            if let report = model.scan.lastReport {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("\(ByteFormat.string(report.bytesRecovered)) moved to Trash")
-                        .font(.title2.weight(.semibold))
-                    Text("\(report.trashedCount) files")
-                    if report.failedCount + report.rejectedCount > 0 {
-                        Label("\(report.failedCount + report.rejectedCount) items were skipped or failed and were left untouched.",
-                              systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
-                    }
-                    if let message = model.scan.historyError {
-                        Label(message, systemImage: "clock.badge.exclamationmark").foregroundStyle(.orange)
-                    }
-                    Button("Continue") { model.scan.dismissResult() }.padding(.top, 4)
-                }
-            }
+        if let report = model.scan.lastReport {
+            CleanupSuccessCard(
+                bytesRecovered: report.bytesRecovered,
+                itemCount: report.trashedCount,
+                verb: "moved to Trash",
+                subtitle: "Restore anytime from the Trash with Put Back.",
+                skippedCount: report.failedCount + report.rejectedCount,
+                historyError: model.scan.historyError,
+                onContinue: { model.scan.dismissResult() }
+            )
         }
     }
 

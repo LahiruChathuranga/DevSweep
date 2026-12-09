@@ -139,3 +139,167 @@ struct CardEyebrow: View {
             .foregroundStyle(.secondary)
     }
 }
+
+/// Animated progress card shown while moving items to Trash or deleting simulators.
+struct CleaningProgressCard: View {
+    let title: String
+    let done: Int
+    let total: Int
+    let currentItemName: String?
+    let totalBytes: Int64
+    var tint: Color = .accentColor
+
+    @State private var rotation: Double = 0
+    @State private var pulse = false
+
+    private var fraction: Double {
+        guard total > 0 else { return 0 }
+        return min(1, max(0, Double(done) / Double(total)))
+    }
+
+    var body: some View {
+        Card(padding: 24) {
+            HStack(spacing: 24) {
+                ZStack {
+                    // Subtle outer pulse halo
+                    Circle()
+                        .fill(tint.opacity(pulse ? 0.14 : 0.05))
+                        .frame(width: 84, height: 84)
+                        .scaleEffect(pulse ? 1.08 : 0.94)
+                        .animation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true), value: pulse)
+
+                    // Track ring
+                    Circle()
+                        .stroke(Color.primary.opacity(0.10), lineWidth: 7)
+                        .frame(width: 68, height: 68)
+
+                    // Determinate progress arc
+                    Circle()
+                        .trim(from: 0, to: max(0.06, fraction))
+                        .stroke(tint, style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                        .frame(width: 68, height: 68)
+                        .animation(.smooth(duration: 0.3), value: fraction)
+
+                    // Sweeping shimmer arc
+                    Circle()
+                        .trim(from: 0, to: 0.18)
+                        .stroke(tint.opacity(0.55), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                        .frame(width: 52, height: 52)
+                        .rotationEffect(.degrees(rotation))
+                        .animation(.linear(duration: 1.0).repeatForever(autoreverses: false), value: rotation)
+
+                    Image(systemName: "sparkles")
+                        .font(.system(size: 20, weight: .semibold))
+                        .foregroundStyle(tint)
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text(title)
+                            .font(.system(size: 18, weight: .bold, design: .rounded))
+                        Spacer()
+                        Text("\(Int((fraction * 100).rounded()))%")
+                            .font(.system(size: 16, weight: .bold, design: .rounded).monospacedDigit())
+                            .foregroundStyle(tint)
+                            .contentTransition(.numericText())
+                    }
+
+                    GeometryReader { proxy in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(Color.primary.opacity(0.10))
+                            Capsule()
+                                .fill(
+                                    LinearGradient(colors: [tint.opacity(0.75), tint],
+                                                   startPoint: .leading, endPoint: .trailing)
+                                )
+                                .frame(width: max(8, proxy.size.width * fraction))
+                                .animation(.smooth(duration: 0.25), value: fraction)
+                        }
+                    }
+                    .frame(height: 8)
+
+                    HStack {
+                        if let currentItemName {
+                            Text("Cleaning \(currentItemName)…")
+                                .font(.system(size: 12, design: .monospaced))
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                        } else {
+                            Text("Processing \(done) of \(total) items…")
+                                .font(.system(size: 12))
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Text("\(done) / \(total) · \(ByteFormat.string(totalBytes))")
+                            .font(.system(size: 12).monospacedDigit())
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+        .onAppear {
+            rotation = 360
+            pulse = true
+        }
+    }
+}
+
+/// Animated completion card with checkmark pop and recovered bytes readout.
+struct CleanupSuccessCard: View {
+    let bytesRecovered: Int64
+    let itemCount: Int
+    let verb: String
+    let subtitle: String
+    let skippedCount: Int
+    let historyError: String?
+    let onContinue: () -> Void
+
+    @State private var appeared = false
+
+    var body: some View {
+        Card(padding: 22) {
+            HStack(alignment: .top, spacing: 18) {
+                ZStack {
+                    Circle()
+                        .fill(Color.green.opacity(0.16))
+                        .frame(width: 54, height: 54)
+                        .scaleEffect(appeared ? 1.0 : 0.6)
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 32))
+                        .foregroundStyle(.green)
+                        .scaleEffect(appeared ? 1.0 : 0.4)
+                        .opacity(appeared ? 1.0 : 0.0)
+                }
+                .animation(.spring(response: 0.45, dampingFraction: 0.62), value: appeared)
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("\(ByteFormat.string(bytesRecovered)) \(verb)")
+                        .font(.system(size: 22, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                    Text("\(itemCount) \(itemCount == 1 ? "item" : "items") · \(subtitle)")
+                        .font(.system(size: 13))
+                        .foregroundStyle(.secondary)
+                    if skippedCount > 0 {
+                        Label("\(skippedCount) items were skipped or failed and were left untouched.",
+                              systemImage: "exclamationmark.triangle")
+                            .font(.system(size: 12))
+                            .foregroundStyle(.orange)
+                            .padding(.top, 2)
+                    }
+                    if let historyError {
+                        Label(historyError, systemImage: "clock.badge.exclamationmark")
+                            .font(.system(size: 12))
+                            .foregroundStyle(.orange)
+                    }
+                    Button("Continue", action: onContinue)
+                        .buttonStyle(.bordered)
+                        .padding(.top, 4)
+                }
+                Spacer()
+            }
+        }
+        .onAppear { appeared = true }
+    }
+}

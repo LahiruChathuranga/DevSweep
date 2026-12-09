@@ -26,13 +26,25 @@ struct SmartScanView: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            if model.isXcodeRunning { xcodeBanner }
+            if !model.relevantRunningApps.isEmpty {
+                runningAppsBanner
+                    .padding(.horizontal, 22)
+                    .padding(.top, 12)
+            }
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     header(model)
                     switch model.phase {
                     case .idle:
                         intro
+                    case .cleaning:
+                        CleaningProgressCard(
+                            title: "Moving items to Trash…",
+                            done: model.cleanupProgress.done,
+                            total: model.cleanupProgress.total,
+                            currentItemName: model.cleaningItemName,
+                            totalBytes: model.cleaningTotalBytes
+                        )
                     case .done:
                         resultCard(model)
                         if !model.groups.isEmpty {
@@ -52,17 +64,27 @@ struct SmartScanView: View {
                 bottomBar(model)
             }
         }
+        .onAppear { model.refreshXcodeStatus() }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didLaunchApplicationNotification)) { _ in
+            model.refreshXcodeStatus()
+        }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didTerminateApplicationNotification)) { _ in
+            model.refreshXcodeStatus()
+        }
         .sheet(isPresented: $model.isConfirmationPresented) {
             ConfirmationSheet(model: model)
         }
     }
 
-    private var xcodeBanner: some View {
-        Label("Xcode is running. Quit it before cleaning DerivedData.", systemImage: "exclamationmark.triangle.fill")
-            .foregroundStyle(.orange)
-            .padding(.horizontal, 28).padding(.vertical, 8)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.orange.opacity(0.12))
+    private var runningAppsBanner: some View {
+        let apps = model.relevantRunningApps
+        let names = apps.map(\.displayName).joined(separator: ", ")
+        let hints = Array(Set(apps.map(\.affectedHint))).sorted().joined(separator: "; ")
+        let title = apps.count == 1 ? "\(names) is running." : "\(names) are running."
+        return WarningBanner(
+            title: title,
+            detail: "Quit \(apps.count == 1 ? "it" : "them") before cleaning \(hints) to avoid active build errors."
+        )
     }
 
     private func header(_ model: SmartScanViewModel) -> some View {
@@ -105,23 +127,18 @@ struct SmartScanView: View {
         }
     }
 
+    @ViewBuilder
     private func resultCard(_ model: SmartScanViewModel) -> some View {
-        Card {
-            if let report = model.lastReport {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("\(ByteFormat.string(report.bytesRecovered)) moved to Trash")
-                        .font(.title2.weight(.semibold))
-                    Text("\(report.trashedCount) items")
-                    if report.failedCount + report.rejectedCount > 0 {
-                        Label("\(report.failedCount + report.rejectedCount) items were skipped or failed and were left untouched.",
-                              systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
-                    }
-                    if let message = model.historyError {
-                        Label(message, systemImage: "clock.badge.exclamationmark").foregroundStyle(.orange)
-                    }
-                    Button("Continue") { model.dismissResult() }.padding(.top, 4)
-                }
-            }
+        if let report = model.lastReport {
+            CleanupSuccessCard(
+                bytesRecovered: report.bytesRecovered,
+                itemCount: report.trashedCount,
+                verb: "moved to Trash",
+                subtitle: "Restore anytime from the Trash with Put Back.",
+                skippedCount: report.failedCount + report.rejectedCount,
+                historyError: model.historyError,
+                onContinue: { model.dismissResult() }
+            )
         }
     }
 

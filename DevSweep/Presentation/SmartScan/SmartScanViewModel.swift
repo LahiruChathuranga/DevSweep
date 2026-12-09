@@ -19,34 +19,60 @@ final class SmartScanViewModel {
     private(set) var selection: Set<String> = []
     private(set) var completedLocations = 0
     private(set) var cleanupProgress: (done: Int, total: Int) = (0, 0)
+    private(set) var cleaningItemName: String?
+    private(set) var cleaningTotalBytes: Int64 = 0
     private(set) var lastReport: CleanupReport?
     private(set) var historyError: String?
     var isConfirmationPresented = false
     private(set) var isXcodeRunning = false
+    private(set) var runningApps: [RunningDevApp] = []
     private var lastInteractedID: String?
 
     private let scanEngine: any ScanEngine
     private let cleanupEngine: any CleanupExecuting
     private let history: any CleanupHistoryStoring
     private let xcodeMonitor: (any XcodeProcessMonitoring)?
+    private let runningAppsMonitor: (any RunningAppsMonitoring)?
     private let onHistoryUpdated: (@MainActor () async -> Void)?
     private var scanTask: Task<Void, Never>?
 
     init(scanEngine: any ScanEngine, cleanupEngine: any CleanupExecuting, history: any CleanupHistoryStoring,
          xcodeMonitor: (any XcodeProcessMonitoring)? = nil,
+         runningAppsMonitor: (any RunningAppsMonitoring)? = nil,
          onHistoryUpdated: (@MainActor () async -> Void)? = nil) {
         self.scanEngine = scanEngine
         self.cleanupEngine = cleanupEngine
         self.history = history
         self.xcodeMonitor = xcodeMonitor
+        self.runningAppsMonitor = runningAppsMonitor
         self.onHistoryUpdated = onHistoryUpdated
     }
 
-    func refreshXcodeStatus() { isXcodeRunning = xcodeMonitor?.isXcodeRunning ?? false }
+    func refreshXcodeStatus() {
+        let apps = runningAppsMonitor?.runningApps() ?? []
+        runningApps = apps
+        let xcodeFromApps = apps.contains { $0.bundleIdentifier == DevAppCatalog.xcode.bundleIdentifier }
+        isXcodeRunning = (xcodeMonitor?.isXcodeRunning ?? false) || xcodeFromApps
+    }
+
+    /// Running developer apps that actually overlap with the scanned items on this screen.
+    var relevantRunningApps: [RunningDevApp] {
+        var apps = runningApps
+        if isXcodeRunning && !apps.contains(where: { $0.bundleIdentifier == DevAppCatalog.xcode.bundleIdentifier }) {
+            apps.insert(DevAppCatalog.xcode, at: 0)
+        }
+        return DevAppCatalog.relevantApps(running: apps, for: allItems)
+    }
 
     /// Warnings shown in the confirmation sheet for the current selection.
     var confirmationWarnings: [String] {
-        CleanupWarnings.warnings(for: selectedItems, xcodeRunning: isXcodeRunning)
+        var warnings = CleanupWarnings.warnings(for: selectedItems, xcodeRunning: isXcodeRunning)
+        let selectedRunning = DevAppCatalog.relevantApps(running: runningApps, for: selectedItems)
+            .filter { $0.bundleIdentifier != DevAppCatalog.xcode.bundleIdentifier }
+        for app in selectedRunning {
+            warnings.append("\(app.displayName) is running. Quit it before cleaning \(app.affectedHint).")
+        }
+        return warnings
     }
 
     var totalLocations: Int { scanEngine.scannableCount }
@@ -185,9 +211,16 @@ final class SmartScanViewModel {
         let plan = CleanupPlan(items: selectedItems).confirmed()
         phase = .cleaning
         cleanupProgress = (0, plan.items.count)
+        cleaningTotalBytes = plan.totalBytes
+        cleaningItemName = plan.items.first?.title
+        let plannedItems = plan.items
         let report = await cleanupEngine.execute(plan) { done, total in
-            Task { @MainActor in self.cleanupProgress = (done, total) }
+            Task { @MainActor in
+                self.cleanupProgress = (done, total)
+                self.cleaningItemName = done < plannedItems.count ? plannedItems[done].title : nil
+            }
         }
+        cleaningItemName = nil
         lastReport = report
         do {
             try await history.save(report)

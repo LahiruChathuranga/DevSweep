@@ -47,15 +47,19 @@ final class AppEnvironment {
         self.widgetStore = WidgetSnapshotStore()
         self.overview = OverviewViewModel(analytics: storageAnalytics)
         self.history = historyVM
+        let runningMonitor = NSWorkspaceRunningAppsMonitor()
         self.smartScan = SmartScanViewModel(scanEngine: scanEngine, cleanupEngine: cleanupEngine,
-                                            history: historyStore, onHistoryUpdated: reloadHistory)
+                                            history: historyStore, runningAppsMonitor: runningMonitor,
+                                            onHistoryUpdated: reloadHistory)
         self.xcodeScan = SmartScanViewModel(scanEngine: xcodeScanEngine, cleanupEngine: xcodeCleanupEngine,
                                             history: historyStore, xcodeMonitor: xcodeMonitor,
+                                            runningAppsMonitor: runningMonitor,
                                             onHistoryUpdated: reloadHistory)
         self.simulators = SimulatorsViewModel(service: simulatorService, history: historyStore,
                                               onHistoryUpdated: reloadHistory)
         let devToolsScan = SmartScanViewModel(scanEngine: devToolsScanEngine, cleanupEngine: devToolsCleanupEngine,
-                                              history: historyStore, onHistoryUpdated: reloadHistory)
+                                              history: historyStore, runningAppsMonitor: runningMonitor,
+                                              onHistoryUpdated: reloadHistory)
         self.devTools = DevToolsViewModel(scan: devToolsScan, rootsStore: scanRootsStore)
         self.settings = SettingsViewModel(permissions: permissionChecker,
                                           preferences: preferencesStore,

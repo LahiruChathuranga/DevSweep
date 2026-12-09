@@ -13,7 +13,16 @@ struct SimulatorsView: View {
                         ProgressView("Reading simulators…").frame(maxWidth: .infinity).padding(.top, 60)
                     case .failed(let message):
                         ContentUnavailableView(message, systemImage: "exclamationmark.triangle")
-                    case .ready, .deleting, .done:
+                    case .deleting:
+                        CleaningProgressCard(
+                            title: "Deleting selected simulators via simctl…",
+                            done: 0,
+                            total: max(1, model.totalSelectedCount),
+                            currentItemName: model.selectedRuntimes.first?.displayName ?? model.selectedDevices.first?.name,
+                            totalBytes: model.totalSelectedBytes,
+                            tint: .red
+                        )
+                    case .ready, .done:
                         if model.phase == .done { resultCard }
                         storageSummaryCard
                         WarningBanner(
@@ -34,22 +43,18 @@ struct SimulatorsView: View {
         }
     }
 
+    @ViewBuilder
     private var resultCard: some View {
-        Card {
-            if let report = model.lastReport {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("\(ByteFormat.string(report.bytesRecovered)) deleted").font(.title2.weight(.semibold))
-                    Text("\(report.removedCount) simulator items permanently deleted")
-                    if report.failedCount + report.rejectedCount > 0 {
-                        Label("\(report.failedCount + report.rejectedCount) simulators were skipped or failed and were left untouched.",
-                              systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
-                    }
-                    if let message = model.historyError {
-                        Label(message, systemImage: "clock.badge.exclamationmark").foregroundStyle(.orange)
-                    }
-                    Button("Continue") { model.dismissResult() }
-                }
-            }
+        if let report = model.lastReport {
+            CleanupSuccessCard(
+                bytesRecovered: report.bytesRecovered,
+                itemCount: report.removedCount,
+                verb: "permanently deleted",
+                subtitle: "Removed via xcrun simctl.",
+                skippedCount: report.failedCount + report.rejectedCount,
+                historyError: model.historyError,
+                onContinue: { model.dismissResult() }
+            )
         }
     }
 

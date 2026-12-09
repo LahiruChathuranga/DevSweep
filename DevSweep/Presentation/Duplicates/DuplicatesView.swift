@@ -24,6 +24,15 @@ struct DuplicatesView: View {
                     switch model.scan.phase {
                     case .idle:
                         intro
+                    case .cleaning:
+                        CleaningProgressCard(
+                            title: "Moving duplicate copies to Trash…",
+                            done: model.scan.cleanupProgress.done,
+                            total: model.scan.cleanupProgress.total,
+                            currentItemName: model.scan.cleaningItemName,
+                            totalBytes: model.scan.cleaningTotalBytes,
+                            tint: .orange
+                        )
                     case .done:
                         resultCard
                         if !model.activeGroups.isEmpty { groupList }
@@ -130,20 +139,18 @@ struct DuplicatesView: View {
         }
     }
 
+    @ViewBuilder
     private var resultCard: some View {
-        Card {
-            if let report = model.scan.lastReport {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("\(ByteFormat.string(report.bytesRecovered)) moved to Trash")
-                        .font(.title2.weight(.semibold))
-                    Text("\(report.trashedCount) duplicate copies removed")
-                    if report.failedCount + report.rejectedCount > 0 {
-                        Label("\(report.failedCount + report.rejectedCount) items were skipped or failed.",
-                              systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
-                    }
-                    Button("Continue") { model.scan.dismissResult() }.padding(.top, 4)
-                }
-            }
+        if let report = model.scan.lastReport {
+            CleanupSuccessCard(
+                bytesRecovered: report.bytesRecovered,
+                itemCount: report.trashedCount,
+                verb: "moved to Trash",
+                subtitle: "Duplicate copies can be restored with Put Back.",
+                skippedCount: report.failedCount + report.rejectedCount,
+                historyError: model.scan.historyError,
+                onContinue: { model.scan.dismissResult() }
+            )
         }
     }
 

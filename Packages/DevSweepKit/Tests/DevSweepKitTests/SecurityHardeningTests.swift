@@ -82,4 +82,23 @@ struct SecurityHardeningTests {
             URL(string: "https://github.com/OtherUser/DevSweep/releases/tag/v0.2.0")!
         ))
     }
+
+    @Test func runningAppsCatalogMatchesOnlyRelevantItems() {
+        let allRunning = [DevAppCatalog.xcode, DevAppCatalog.androidStudio, DevAppCatalog.vsCode]
+
+        let derived = TestSandbox.item(URL(fileURLWithPath: "/t/DD/App"), location: "xcode.derivedData",
+                                       name: "DerivedData", category: .xcode)
+        let gradle = TestSandbox.item(URL(fileURLWithPath: "/t/.gradle/caches"), location: "mobile.gradle",
+                                      name: "Gradle Caches", category: .mobile)
+        let nodeMods = TestSandbox.item(URL(fileURLWithPath: "/t/web/node_modules"), location: "project.node_modules",
+                                        name: "node_modules", category: .node)
+        let pip = TestSandbox.item(URL(fileURLWithPath: "/t/pip"), location: "python.pip",
+                                   name: "pip Cache", category: .python)
+
+        #expect(DevAppCatalog.relevantApps(running: allRunning, for: [derived]) == [DevAppCatalog.xcode])
+        #expect(DevAppCatalog.relevantApps(running: allRunning, for: [gradle]) == [DevAppCatalog.androidStudio])
+        #expect(DevAppCatalog.relevantApps(running: allRunning, for: [nodeMods]) == [DevAppCatalog.vsCode])
+        #expect(DevAppCatalog.relevantApps(running: allRunning, for: [pip]).isEmpty)
+        #expect(DevAppCatalog.relevantApps(running: allRunning, for: []).isEmpty)
+    }
 }
