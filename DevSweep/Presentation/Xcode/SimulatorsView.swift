@@ -1,8 +1,16 @@
 import SwiftUI
+import AppKit
 import DevSweepKit
 
 struct SimulatorsView: View {
     @Bindable var model: SimulatorsViewModel
+    @State private var isSimulatorAppRunning = false
+
+    private func refreshSimulatorAppStatus() {
+        isSimulatorAppRunning = NSWorkspace.shared.runningApplications.contains {
+            $0.bundleIdentifier == DevAppCatalog.simulator.bundleIdentifier
+        }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -20,10 +28,17 @@ struct SimulatorsView: View {
                             total: max(1, model.totalSelectedCount),
                             currentItemName: model.selectedRuntimes.first?.displayName ?? model.selectedDevices.first?.name,
                             totalBytes: model.totalSelectedBytes,
-                            tint: .red
+                            tint: .red,
+                            indeterminate: true
                         )
                     case .ready, .done:
                         if model.phase == .done { resultCard }
+                        if isSimulatorAppRunning {
+                            WarningBanner(
+                                title: "Simulator is running.",
+                                detail: "Quit Simulator.app before deleting devices or runtimes so active simulators can shut down cleanly."
+                            )
+                        }
                         storageSummaryCard
                         WarningBanner(
                             title: "Simulator deletion is permanent.",
@@ -37,7 +52,16 @@ struct SimulatorsView: View {
             }
             if model.phase == .ready || model.phase == .deleting || model.phase == .done { bottomBar }
         }
-        .task { if model.phase == .idle { await model.load() } }
+        .task {
+            refreshSimulatorAppStatus()
+            if model.phase == .idle { await model.load() }
+        }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didLaunchApplicationNotification)) { _ in
+            refreshSimulatorAppStatus()
+        }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didTerminateApplicationNotification)) { _ in
+            refreshSimulatorAppStatus()
+        }
         .sheet(isPresented: $model.isConfirmationPresented) {
             SimulatorConfirmationSheet(model: model)
         }

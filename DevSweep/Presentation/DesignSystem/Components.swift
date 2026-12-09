@@ -148,6 +148,7 @@ struct CleaningProgressCard: View {
     let currentItemName: String?
     let totalBytes: Int64
     var tint: Color = .accentColor
+    var indeterminate: Bool = false
 
     @State private var rotation: Double = 0
     @State private var pulse = false
@@ -173,13 +174,14 @@ struct CleaningProgressCard: View {
                         .stroke(Color.primary.opacity(0.10), lineWidth: 7)
                         .frame(width: 68, height: 68)
 
-                    // Determinate progress arc
+                    // Determinate progress arc (or full subtle ring when indeterminate)
                     Circle()
-                        .trim(from: 0, to: max(0.06, fraction))
+                        .trim(from: 0, to: indeterminate ? 0.35 : max(0.06, fraction))
                         .stroke(tint, style: StrokeStyle(lineWidth: 7, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
+                        .rotationEffect(.degrees(indeterminate ? rotation : -90))
                         .frame(width: 68, height: 68)
-                        .animation(.smooth(duration: 0.3), value: fraction)
+                        .animation(indeterminate ? .linear(duration: 1.2).repeatForever(autoreverses: false) : .smooth(duration: 0.3),
+                                   value: indeterminate ? rotation : fraction)
 
                     // Sweeping shimmer arc
                     Circle()
@@ -199,25 +201,33 @@ struct CleaningProgressCard: View {
                         Text(title)
                             .font(.system(size: 18, weight: .bold, design: .rounded))
                         Spacer()
-                        Text("\(Int((fraction * 100).rounded()))%")
-                            .font(.system(size: 16, weight: .bold, design: .rounded).monospacedDigit())
-                            .foregroundStyle(tint)
-                            .contentTransition(.numericText())
-                    }
-
-                    GeometryReader { proxy in
-                        ZStack(alignment: .leading) {
-                            Capsule().fill(Color.primary.opacity(0.10))
-                            Capsule()
-                                .fill(
-                                    LinearGradient(colors: [tint.opacity(0.75), tint],
-                                                   startPoint: .leading, endPoint: .trailing)
-                                )
-                                .frame(width: max(8, proxy.size.width * fraction))
-                                .animation(.smooth(duration: 0.25), value: fraction)
+                        if !indeterminate {
+                            Text("\(Int((fraction * 100).rounded()))%")
+                                .font(.system(size: 16, weight: .bold, design: .rounded).monospacedDigit())
+                                .foregroundStyle(tint)
+                                .contentTransition(.numericText())
                         }
                     }
-                    .frame(height: 8)
+
+                    if indeterminate {
+                        ProgressView()
+                            .progressViewStyle(.linear)
+                            .tint(tint)
+                    } else {
+                        GeometryReader { proxy in
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(Color.primary.opacity(0.10))
+                                Capsule()
+                                    .fill(
+                                        LinearGradient(colors: [tint.opacity(0.75), tint],
+                                                       startPoint: .leading, endPoint: .trailing)
+                                    )
+                                    .frame(width: max(8, proxy.size.width * fraction))
+                                    .animation(.smooth(duration: 0.25), value: fraction)
+                            }
+                        }
+                        .frame(height: 8)
+                    }
 
                     HStack {
                         if let currentItemName {

@@ -41,25 +41,29 @@ final class AppEnvironment {
          permissionChecker: any PermissionChecking,
          preferencesStore: any AppPreferencesStoring) {
         let historyVM = HistoryViewModel(store: historyStore)
-        let reloadHistory: @MainActor () async -> Void = { await historyVM.load() }
+        let overviewVM = OverviewViewModel(analytics: storageAnalytics)
+        let reloadAfterCleanup: @MainActor () async -> Void = {
+            await historyVM.load()
+            overviewVM.refreshVolumeOnly()
+        }
 
         self.storageAnalytics = storageAnalytics
         self.widgetStore = WidgetSnapshotStore()
-        self.overview = OverviewViewModel(analytics: storageAnalytics)
+        self.overview = overviewVM
         self.history = historyVM
         let runningMonitor = NSWorkspaceRunningAppsMonitor()
         self.smartScan = SmartScanViewModel(scanEngine: scanEngine, cleanupEngine: cleanupEngine,
                                             history: historyStore, runningAppsMonitor: runningMonitor,
-                                            onHistoryUpdated: reloadHistory)
+                                            onHistoryUpdated: reloadAfterCleanup)
         self.xcodeScan = SmartScanViewModel(scanEngine: xcodeScanEngine, cleanupEngine: xcodeCleanupEngine,
                                             history: historyStore, xcodeMonitor: xcodeMonitor,
                                             runningAppsMonitor: runningMonitor,
-                                            onHistoryUpdated: reloadHistory)
+                                            onHistoryUpdated: reloadAfterCleanup)
         self.simulators = SimulatorsViewModel(service: simulatorService, history: historyStore,
-                                              onHistoryUpdated: reloadHistory)
+                                              onHistoryUpdated: reloadAfterCleanup)
         let devToolsScan = SmartScanViewModel(scanEngine: devToolsScanEngine, cleanupEngine: devToolsCleanupEngine,
                                               history: historyStore, runningAppsMonitor: runningMonitor,
-                                              onHistoryUpdated: reloadHistory)
+                                              onHistoryUpdated: reloadAfterCleanup)
         self.devTools = DevToolsViewModel(scan: devToolsScan, rootsStore: scanRootsStore)
         self.settings = SettingsViewModel(permissions: permissionChecker,
                                           preferences: preferencesStore,
@@ -68,11 +72,11 @@ final class AppEnvironment {
                                           history: historyStore)
         let largeFilesScan = SmartScanViewModel(scanEngine: largeFilesScanEngine,
                                                 cleanupEngine: largeFilesCleanupEngine,
-                                                history: historyStore, onHistoryUpdated: reloadHistory)
+                                                history: historyStore, onHistoryUpdated: reloadAfterCleanup)
         self.largeFiles = LargeFilesViewModel(scan: largeFilesScan, settings: largeFileSettings)
         let duplicatesScan = SmartScanViewModel(scanEngine: duplicatesScanEngine,
                                                 cleanupEngine: duplicatesCleanupEngine,
-                                                history: historyStore, onHistoryUpdated: reloadHistory)
+                                                history: historyStore, onHistoryUpdated: reloadAfterCleanup)
         self.duplicates = DuplicatesViewModel(scan: duplicatesScan, settings: duplicateSettings)
 
         self.overview.onScanCompleted = { [weak self] in
