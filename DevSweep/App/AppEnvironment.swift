@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import WidgetKit
 import DevSweepKit
 
 /// Dependency container. Everything is protocol-typed so tests can inject fakes.
@@ -16,6 +17,9 @@ final class AppEnvironment {
     let largeFiles: LargeFilesViewModel
     let duplicates: DuplicatesViewModel
     let settings: SettingsViewModel
+    var selectedRoute: AppRoute = .overview
+    var selectedXcodeTab: XcodeCleanerView.Tab = .files
+    private let widgetStore: WidgetSnapshotStore
 
     init(storageAnalytics: any StorageAnalyzing,
          scanEngine: any ScanEngine,
@@ -40,6 +44,7 @@ final class AppEnvironment {
         let reloadHistory: @MainActor () async -> Void = { await historyVM.load() }
 
         self.storageAnalytics = storageAnalytics
+        self.widgetStore = WidgetSnapshotStore()
         self.overview = OverviewViewModel(analytics: storageAnalytics)
         self.history = historyVM
         self.smartScan = SmartScanViewModel(scanEngine: scanEngine, cleanupEngine: cleanupEngine,
@@ -65,6 +70,70 @@ final class AppEnvironment {
                                                 cleanupEngine: duplicatesCleanupEngine,
                                                 history: historyStore, onHistoryUpdated: reloadHistory)
         self.duplicates = DuplicatesViewModel(scan: duplicatesScan, settings: duplicateSettings)
+
+        self.overview.onScanCompleted = { [weak self] in
+            self?.publishWidgetSnapshot()
+        }
+        self.settings.onDiskThresholdChanged = { [weak self] in
+            self?.publishWidgetSnapshot()
+        }
+    }
+
+    func currentWidgetSnapshot() -> WidgetSnapshot {
+        let warningBytes = Int64(settings.lowDiskWarningGB) * 1_000_000_000
+        let volume = overview.volume ?? (try? storageAnalytics.volumeInfo())
+        let summary = overview.summary
+        let slices = summary.categoryTotals.prefix(5).map {
+            WidgetCategorySlice(id: $0.category.rawValue, name: $0.category.displayName, bytes: $0.bytes)
+        }
+        return WidgetSnapshot(
+            volumeName: volume?.name ?? "Macintosh HD",
+            totalBytes: volume?.totalBytes ?? 0,
+            availableBytes: volume?.availableBytes ?? 0,
+            developmentBytes: summary.developmentBytes,
+            potentialCleanupBytes: summary.potentialCleanupBytes,
+            reviewRequiredBytes: summary.reviewRequiredBytes,
+            topCategories: slices,
+            totalRecoveredBytes: history.totalBytes,
+            lastScanDate: overview.lastScanDate,
+            warningThresholdBytes: warningBytes
+        )
+    }
+
+    func publishWidgetSnapshot() {
+        let snapshot = currentWidgetSnapshot()
+        try? widgetStore.save(snapshot)
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    /// Handles `devsweep://` deep links from Desktop Widgets and notifications.
+    func handleDeepLink(_ url: URL) {
+        guard url.scheme?.lowercased() == "devsweep" else { return }
+        switch (url.host ?? "").lowercased() {
+        case "overview":
+            selectedRoute = .overview
+        case "smart-scan", "smartscan":
+            selectedRoute = .smartScan
+            if smartScan.phase == .idle { smartScan.startScan() }
+        case "xcode":
+            selectedXcodeTab = .files
+            selectedRoute = .xcode
+        case "simulators":
+            selectedXcodeTab = .simulators
+            selectedRoute = .xcode
+        case "developer-tools", "devtools":
+            selectedRoute = .developerTools
+        case "large-files", "largefiles":
+            selectedRoute = .largeFiles
+        case "duplicates":
+            selectedRoute = .duplicates
+        case "history":
+            selectedRoute = .history
+        case "settings":
+            selectedRoute = .settings
+        default:
+            selectedRoute = .overview
+        }
     }
 
     static func live() -> AppEnvironment {

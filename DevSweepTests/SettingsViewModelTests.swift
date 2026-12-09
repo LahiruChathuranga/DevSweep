@@ -13,6 +13,8 @@ private final class StubPermissionChecker: PermissionChecking, @unchecked Sendab
 private final class StubPreferences: AppPreferencesStoring, @unchecked Sendable {
     var hasCompletedOnboarding: Bool
     var defaultLargeFileMinimumBytes: Int64
+    var showMenuBarExtra: Bool = true
+    var lowDiskWarningGB: Int = 25
     init(onboarded: Bool = false, minBytes: Int64 = 100_000_000) {
         self.hasCompletedOnboarding = onboarded
         self.defaultLargeFileMinimumBytes = minBytes

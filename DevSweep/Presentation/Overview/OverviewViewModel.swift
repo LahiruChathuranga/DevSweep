@@ -14,10 +14,12 @@ final class OverviewViewModel {
     private(set) var completedLocations = 0
 
     private let analytics: any StorageAnalyzing
+    var onScanCompleted: (@MainActor () -> Void)?
     private var scanTask: Task<Void, Never>?
 
-    init(analytics: any StorageAnalyzing) {
+    init(analytics: any StorageAnalyzing, onScanCompleted: (@MainActor () -> Void)? = nil) {
         self.analytics = analytics
+        self.onScanCompleted = onScanCompleted
     }
 
     var summary: StorageSummary { StorageSummary(usages: usages) }
@@ -50,6 +52,7 @@ final class OverviewViewModel {
             self.completedLocations = self.totalLocations
             self.lastScanDate = Date()
             self.phase = .finished
+            self.onScanCompleted?()
         }
     }
 

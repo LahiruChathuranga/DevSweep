@@ -73,6 +73,8 @@ private struct DemoPermissions: PermissionChecking {
 private final class DemoPrefs: AppPreferencesStoring, @unchecked Sendable {
     var hasCompletedOnboarding = true
     var defaultLargeFileMinimumBytes: Int64 = 100_000_000
+    var showMenuBarExtra = true
+    var lowDiskWarningGB = 25
     func resetOnboarding() { hasCompletedOnboarding = false }
 }
 private final class DemoRoots: ScanRootsStoring, @unchecked Sendable {

@@ -6,7 +6,7 @@ struct DevSweepApp: App {
     @State private var environment = AppEnvironment.live()
 
     var body: some Scene {
-        WindowGroup {
+        WindowGroup(id: "main") {
             RootView()
                 .environment(environment)
                 .frame(minWidth: 1040, minHeight: 700)
@@ -20,5 +20,19 @@ struct DevSweepApp: App {
                 }
             }
         }
+
+        MenuBarExtra(isInserted: Bindable(environment.settings).showMenuBarExtra) {
+            MenuBarView()
+                .environment(environment)
+        } label: {
+            let snapshot = environment.currentWidgetSnapshot()
+            HStack(spacing: 4) {
+                Image(systemName: snapshot.healthLevel == .healthy ? "internaldrive" : "exclamationmark.triangle.fill")
+                if snapshot.availableBytes > 0 {
+                    Text(ByteFormat.string(snapshot.availableBytes))
+                }
+            }
+        }
+        .menuBarExtraStyle(.window)
     }
 }
