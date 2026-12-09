@@ -46,6 +46,29 @@ xcodebuild archive \
 
 echo "==> 4. Exporting DevSweep.app..."
 cp -R "$ARCHIVE_PATH/Products/Applications/DevSweep.app" "$APP_PATH"
+xattr -cr "$APP_PATH"
+
+echo "==> 4b. Signing embedded Sparkle.framework helpers, widget extension, and app (inside-out)..."
+SPARKLE_VER="$APP_PATH/Contents/Frameworks/Sparkle.framework/Versions/B"
+if [[ -d "$SPARKLE_VER" ]]; then
+  codesign --force --options runtime --timestamp --sign "$SIGNING_IDENTITY" "$SPARKLE_VER/XPCServices/Installer.xpc"
+  codesign --force --options runtime --timestamp --sign "$SIGNING_IDENTITY" "$SPARKLE_VER/XPCServices/Downloader.xpc"
+  codesign --force --options runtime --timestamp --sign "$SIGNING_IDENTITY" "$SPARKLE_VER/Autoupdate"
+  codesign --force --options runtime --timestamp --sign "$SIGNING_IDENTITY" "$SPARKLE_VER/Updater.app"
+  codesign --force --options runtime --timestamp --sign "$SIGNING_IDENTITY" "$APP_PATH/Contents/Frameworks/Sparkle.framework"
+fi
+
+if [[ -d "$APP_PATH/Contents/PlugIns/DevSweepWidgets.appex" ]]; then
+  codesign --force --options runtime --timestamp \
+    --entitlements "$ROOT_DIR/DevSweepWidgets/DevSweepWidgets.entitlements" \
+    --sign "$SIGNING_IDENTITY" \
+    "$APP_PATH/Contents/PlugIns/DevSweepWidgets.appex"
+fi
+
+codesign --force --options runtime --timestamp \
+  --entitlements "$ROOT_DIR/DevSweep/DevSweep.entitlements" \
+  --sign "$SIGNING_IDENTITY" \
+  "$APP_PATH"
 
 echo "==> 5. Verifying code signature..."
 codesign --verify --deep --strict --verbose=2 "$APP_PATH"
