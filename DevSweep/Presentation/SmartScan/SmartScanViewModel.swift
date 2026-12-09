@@ -23,6 +23,7 @@ final class SmartScanViewModel {
     private(set) var historyError: String?
     var isConfirmationPresented = false
     private(set) var isXcodeRunning = false
+    private var lastInteractedID: String?
 
     private let scanEngine: any ScanEngine
     private let cleanupEngine: any CleanupExecuting
@@ -91,6 +92,30 @@ final class SmartScanViewModel {
 
     func toggle(_ item: CleanupItem) {
         if selection.contains(item.id) { selection.remove(item.id) } else { selection.insert(item.id) }
+        lastInteractedID = item.id
+    }
+
+    /// Toggles `item`, or selects the contiguous range from the last clicked item when Shift is held.
+    func toggle(_ item: CleanupItem, shiftHeld: Bool, in orderedItems: [CleanupItem]) {
+        guard shiftHeld,
+              let anchorID = lastInteractedID,
+              let start = orderedItems.firstIndex(where: { $0.id == anchorID }),
+              let end = orderedItems.firstIndex(where: { $0.id == item.id }) else {
+            toggle(item)
+            return
+        }
+        let range = min(start, end)...max(start, end)
+        let shouldSelect = !selection.contains(item.id)
+        for index in range {
+            let id = orderedItems[index].id
+            if shouldSelect { selection.insert(id) } else { selection.remove(id) }
+        }
+        lastInteractedID = item.id
+    }
+
+    func deselect(_ item: CleanupItem) {
+        selection.remove(item.id)
+        if selection.isEmpty { isConfirmationPresented = false }
     }
 
     func setGroup(_ group: ScanGroup, selected: Bool) {
@@ -102,7 +127,35 @@ final class SmartScanViewModel {
         group.items.allSatisfy { selection.contains($0.id) }
     }
 
-    func clearSelection() { selection = [] }
+    func selectAll() {
+        selection = Set(allItems.map(\.id))
+    }
+
+    func selectItems(_ items: [CleanupItem]) {
+        selection.formUnion(items.map(\.id))
+    }
+
+    func selectStale(olderThanDays days: Int, now: Date = Date()) {
+        let cutoff = TimeInterval(days) * 86_400
+        let stale = allItems.filter { item in
+            guard let date = item.modificationDate else { return false }
+            return now.timeIntervalSince(date) >= cutoff
+        }
+        selection.formUnion(stale.map(\.id))
+    }
+
+    var hasProjectArtifacts: Bool {
+        allItems.contains(where: \.isProjectArtifact)
+    }
+
+    func usageSummary(for item: CleanupItem) -> String? {
+        groups.first(where: { $0.location.id == item.locationID })?.location.summary
+    }
+
+    func clearSelection() {
+        selection = []
+        lastInteractedID = nil
+    }
 
     /// Opens the confirmation sheet. Nothing is removed until `confirmCleanup()`.
     func requestCleanup() {
