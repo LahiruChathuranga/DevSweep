@@ -7,6 +7,9 @@ options:
 packages:
   DevSweepKit:
     path: Packages/DevSweepKit
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    from: 2.6.4
 settings:
   base:
     SWIFT_VERSION: "6.0"
@@ -23,6 +26,7 @@ targets:
       - DevSweep
     dependencies:
       - package: DevSweepKit
+      - package: Sparkle
       - target: DevSweepWidgets
         embed: true
     entitlements:
@@ -40,6 +44,9 @@ targets:
         LSApplicationCategoryType: public.app-category.developer-tools
         LSMinimumSystemVersion: "14.0"
         NSHumanReadableCopyright: "Copyright © DevSweep"
+        SUFeedURL: "https://raw.githubusercontent.com/LahiruChathuranga/DevSweep/main/appcast.xml"
+        SUPublicEDKey: "CJdZShEmxt6LtDeBBe7R6DvG/sCsam7HxHC2kw9Cn24="
+        SUEnableAutomaticChecks: false
         CFBundleURLTypes:
           - CFBundleURLName: com.devsweep.app
             CFBundleURLSchemes:

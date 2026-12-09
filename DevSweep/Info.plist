@@ -37,5 +37,11 @@
 	<string>14.0</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>Copyright © DevSweep</string>
+	<key>SUEnableAutomaticChecks</key>
+	<false/>
+	<key>SUFeedURL</key>
+	<string>https://raw.githubusercontent.com/LahiruChathuranga/DevSweep/main/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>CJdZShEmxt6LtDeBBe7R6DvG/sCsam7HxHC2kw9Cn24=</string>
 </dict>
 </plist>

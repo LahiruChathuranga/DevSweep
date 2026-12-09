@@ -16,6 +16,7 @@
 		16581E0AFEEC209AD0CACABF /* AppEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9ACF25356B0A9219EE971851 /* AppEnvironment.swift */; };
 		199914593FA47B94454C6BEC /* ScreenshotRendererTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0400BD6861C12921D6257A1 /* ScreenshotRendererTests.swift */; };
 		1D79130D69E3EC321BFA3B8E /* LargeFilesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05215DABD2F2550120C80263 /* LargeFilesView.swift */; };
+		29DB9DE096807A3CCB7B7F5D /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = 22D44E171B1150805BED202D /* Sparkle */; };
 		2E23C8E1B94CEEE5472F6DC8 /* AppRoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = 471C5A6DBFE5C75F16A971D1 /* AppRoute.swift */; };
 		353E03373F7E3661F77C6530 /* DuplicatesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FD17E99A029D38A58FEA3F2 /* DuplicatesView.swift */; };
 		48379794C151F83686E41C3A /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 358C98A3F940CD638C3A0714 /* HistoryView.swift */; };
@@ -44,6 +45,7 @@
 		B8628E6B296E1D4DCA242233 /* XcodeViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC37A0E740DA0B11348AD48D /* XcodeViewModelTests.swift */; };
 		C398DE3B732779EF681CE443 /* SmartScanViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A2FFA8894E9048AFFC75996 /* SmartScanViewModel.swift */; };
 		C6121E8C2EBF2920948BF6C0 /* SmartScanView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06B583096CCC86A2F929F9BA /* SmartScanView.swift */; };
+		CEC0250BB2A5C7CBB0044D5C /* SparkleUpdaterController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A02877745C4B203CBCEE1C4A /* SparkleUpdaterController.swift */; };
 		D4C19E89BD47A052BD8B4B5B /* DevSweepKit in Frameworks */ = {isa = PBXBuildFile; productRef = 4822394C08143510EFE60E82 /* DevSweepKit */; };
 		DA38A735267123E0A7FC81F6 /* SettingsViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACDC9FA318CA31D725A371BE /* SettingsViewModelTests.swift */; };
 		E82E1554C90CE04F6F123F15 /* SettingsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07C5C84ED9003775623FE0F3 /* SettingsViewModel.swift */; };
@@ -114,6 +116,7 @@
 		8A2AEC1016577D98193A2DB7 /* DevToolsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DevToolsView.swift; sourceTree = "<group>"; };
 		8AFBC74E836A4A7477D132FD /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		9ACF25356B0A9219EE971851 /* AppEnvironment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppEnvironment.swift; sourceTree = "<group>"; };
+		A02877745C4B203CBCEE1C4A /* SparkleUpdaterController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SparkleUpdaterController.swift; sourceTree = "<group>"; };
 		A3F0A8736154D3CE65C7FAA1 /* HistoryViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryViewModel.swift; sourceTree = "<group>"; };
 		ACDC9FA318CA31D725A371BE /* SettingsViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsViewModelTests.swift; sourceTree = "<group>"; };
 		AF14F5C307F0741D8100DEBB /* DuplicatesViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuplicatesViewModel.swift; sourceTree = "<group>"; };
@@ -140,6 +143,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				926D1E5B909C45C2269800BB /* DevSweepKit in Frameworks */,
+				29DB9DE096807A3CCB7B7F5D /* Sparkle in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -189,6 +193,7 @@
 				9ACF25356B0A9219EE971851 /* AppEnvironment.swift */,
 				471C5A6DBFE5C75F16A971D1 /* AppRoute.swift */,
 				3B73D2D0576303489C02E3BB /* DevSweepApp.swift */,
+				A02877745C4B203CBCEE1C4A /* SparkleUpdaterController.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -380,6 +385,7 @@
 			name = DevSweep;
 			packageProductDependencies = (
 				0A257346186AAA3EC8BBD4FD /* DevSweepKit */,
+				22D44E171B1150805BED202D /* Sparkle */,
 			);
 			productName = DevSweep;
 			productReference = FCFA17BD43D986BC17B1DF23 /* DevSweep.app */;
@@ -452,6 +458,7 @@
 			mainGroup = D2E3D9D1311B658FA729F543;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
+				21DF8FA2AFDA3C3CB95EDE05 /* XCRemoteSwiftPackageReference "Sparkle" */,
 				F1BCE928AFE25310DEBBBAB5 /* XCLocalSwiftPackageReference "Packages/DevSweepKit" */,
 			);
 			preferredProjectObjectVersion = 77;
@@ -506,6 +513,7 @@
 				12750AA6FDF4BB2354037668 /* SimulatorsViewModel.swift in Sources */,
 				C6121E8C2EBF2920948BF6C0 /* SmartScanView.swift in Sources */,
 				C398DE3B732779EF681CE443 /* SmartScanViewModel.swift in Sources */,
+				CEC0250BB2A5C7CBB0044D5C /* SparkleUpdaterController.swift in Sources */,
 				0FEAA38ECA0F2D64F13A36EF /* StorageCharts.swift in Sources */,
 				AEE4F0514EDC1F3EE72B9A6D /* StorageSunburstView.swift in Sources */,
 				8B3219BDB1EEC75F00350D2E /* StudioChrome.swift in Sources */,
@@ -831,10 +839,26 @@
 		};
 /* End XCLocalSwiftPackageReference section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		21DF8FA2AFDA3C3CB95EDE05 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sparkle-project/Sparkle";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.6.4;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
 		0A257346186AAA3EC8BBD4FD /* DevSweepKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = DevSweepKit;
+		};
+		22D44E171B1150805BED202D /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 21DF8FA2AFDA3C3CB95EDE05 /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
 		};
 		4822394C08143510EFE60E82 /* DevSweepKit */ = {
 			isa = XCSwiftPackageProductDependency;

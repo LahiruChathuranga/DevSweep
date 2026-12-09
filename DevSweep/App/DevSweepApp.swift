@@ -16,8 +16,9 @@ struct DevSweepApp: App {
         .commands {
             CommandGroup(after: .appInfo) {
                 Button("Check for Updates…") {
-                    Task { await UpdateCheckerService.presentUpdateCheckAlert() }
+                    environment.updater.checkForUpdates()
                 }
+                .disabled(!environment.updater.canCheckForUpdates)
             }
         }
 

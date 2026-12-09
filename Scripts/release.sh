@@ -71,3 +71,9 @@ fi
 SHA256="$(shasum -a 256 "$DMG_PATH" | awk '{print $1}')"
 echo "==> Done! Artifact ready at: $DMG_PATH"
 echo "==> SHA-256 (for Homebrew Cask): $SHA256"
+
+SIGN_UPDATE="$(find "$BUILD_DIR/dd/SourcePackages" -path "*/bin/sign_update" -type f 2>/dev/null | head -n 1 || true)"
+if [[ -n "$SIGN_UPDATE" ]]; then
+  echo "==> Sparkle EdDSA signature (for appcast.xml):"
+  "$SIGN_UPDATE" --account devsweep "$DMG_PATH" || true
+fi

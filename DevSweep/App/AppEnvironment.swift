@@ -17,6 +17,7 @@ final class AppEnvironment {
     let largeFiles: LargeFilesViewModel
     let duplicates: DuplicatesViewModel
     let settings: SettingsViewModel
+    let updater = SparkleUpdaterController()
     var selectedRoute: AppRoute = .overview
     var selectedXcodeTab: XcodeCleanerView.Tab = .files
     private let widgetStore: WidgetSnapshotStore

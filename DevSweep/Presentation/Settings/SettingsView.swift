@@ -196,12 +196,15 @@ struct SettingsView: View {
                         .background(Color.primary.opacity(0.07), in: Capsule())
                         .foregroundStyle(.secondary)
                 }
-                Text("DevSweep never phones home in the background. Click below to check GitHub Releases, or update via `brew upgrade --cask devsweep`.")
+                Text("Download, verify, and install new DevSweep releases directly in-app via Sparkle, or update with `brew upgrade --cask devsweep`.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
+                Toggle("Check for updates automatically", isOn: Bindable(environment.updater).automaticallyChecksForUpdates)
+                    .font(.callout)
                 Button("Check for Updates…") {
-                    Task { await UpdateCheckerService.presentUpdateCheckAlert() }
+                    environment.updater.checkForUpdates()
                 }
+                .disabled(!environment.updater.canCheckForUpdates)
             }
         }
     }
