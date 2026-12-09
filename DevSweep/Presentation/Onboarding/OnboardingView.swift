@@ -36,9 +36,16 @@ struct OnboardingView: View {
                 if step > 0 {
                     Button("Back") { step -= 1 }
                 } else {
-                    Button("Skip") { model.completeOnboarding() }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(.secondary)
+                    Button {
+                        model.completeOnboarding()
+                    } label: {
+                        Text("Skip")
+                            .foregroundStyle(.secondary)
+                            .padding(.vertical, 4)
+                            .padding(.horizontal, 8)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
                 }
                 Spacer()
                 if step < 2 {

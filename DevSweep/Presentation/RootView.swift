@@ -4,11 +4,19 @@ import DevSweepKit
 struct RootView: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.colorScheme) private var systemScheme
-    @State private var selection: AppRoute = .overview
-    @State private var xcodeTab: XcodeCleanerView.Tab = .files
     @State private var isSidebarVisible = true
     @State private var sidebarFilter = ""
     @State private var appearance: StudioAppearance = .system
+
+    private var selection: AppRoute {
+        get { environment.selectedRoute }
+        nonmutating set { environment.selectedRoute = newValue }
+    }
+
+    private var xcodeTab: XcodeCleanerView.Tab {
+        get { environment.selectedXcodeTab }
+        nonmutating set { environment.selectedXcodeTab = newValue }
+    }
 
     private var effectiveScheme: ColorScheme {
         appearance.colorScheme ?? systemScheme
@@ -47,6 +55,9 @@ struct RootView: View {
         }
         .task {
             await environment.history.load()
+        }
+        .onOpenURL { url in
+            environment.handleDeepLink(url)
         }
     }
 
@@ -291,8 +302,9 @@ struct RootView: View {
                         Image(systemName: "questionmark")
                             .font(.system(size: 10, weight: .semibold))
                             .foregroundStyle(.secondary)
-                            .frame(width: 20, height: 20)
+                            .frame(width: 22, height: 22)
                             .background(Color.primary.opacity(0.06), in: Circle())
+                            .contentShape(Circle())
                     }
                     .buttonStyle(.plain)
                     .help("Show Welcome Walkthrough")
@@ -375,6 +387,7 @@ struct RootView: View {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .strokeBorder(isSelected ? StudioPalette.border(effectiveScheme) : .clear, lineWidth: 1)
             )
+            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
         .buttonStyle(.plain)
     }
@@ -462,7 +475,7 @@ struct RootView: View {
         case .smartScan:
             SmartScanView(model: environment.smartScan)
         case .xcode:
-            XcodeCleanerView(tab: $xcodeTab)
+            XcodeCleanerView(tab: Bindable(environment).selectedXcodeTab)
         case .developerTools:
             DevToolsView(model: environment.devTools)
         case .largeFiles:

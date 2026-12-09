@@ -24,6 +24,15 @@ struct DuplicatesView: View {
                     switch model.scan.phase {
                     case .idle:
                         intro
+                    case .cleaning:
+                        CleaningProgressCard(
+                            title: "Moving duplicate copies to Trash…",
+                            done: model.scan.cleanupProgress.done,
+                            total: model.scan.cleanupProgress.total,
+                            currentItemName: model.scan.cleaningItemName,
+                            totalBytes: model.scan.cleaningTotalBytes,
+                            tint: .orange
+                        )
                     case .done:
                         resultCard
                         if !model.activeGroups.isEmpty { groupList }
@@ -130,20 +139,18 @@ struct DuplicatesView: View {
         }
     }
 
+    @ViewBuilder
     private var resultCard: some View {
-        Card {
-            if let report = model.scan.lastReport {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("\(ByteFormat.string(report.bytesRecovered)) moved to Trash")
-                        .font(.title2.weight(.semibold))
-                    Text("\(report.trashedCount) duplicate copies removed")
-                    if report.failedCount + report.rejectedCount > 0 {
-                        Label("\(report.failedCount + report.rejectedCount) items were skipped or failed.",
-                              systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
-                    }
-                    Button("Continue") { model.scan.dismissResult() }.padding(.top, 4)
-                }
-            }
+        if let report = model.scan.lastReport {
+            CleanupSuccessCard(
+                bytesRecovered: report.bytesRecovered,
+                itemCount: report.trashedCount,
+                verb: "moved to Trash",
+                subtitle: "Duplicate copies can be restored with Put Back.",
+                skippedCount: report.failedCount + report.rejectedCount,
+                historyError: model.scan.historyError,
+                onContinue: { model.scan.dismissResult() }
+            )
         }
     }
 
@@ -163,45 +170,54 @@ struct DuplicatesView: View {
                         }
                         Divider()
                         ForEach(Array(group.items.enumerated()), id: \.element.id) { index, item in
+                            let selected = model.scan.isSelected(item)
                             HStack(spacing: 10) {
-                                Toggle(isOn: Binding(
-                                    get: { model.scan.isSelected(item) },
-                                    set: { _ in model.scan.toggle(item) }
-                                )) {
-                                    HStack(spacing: 8) {
-                                        Image(nsImage: NSWorkspace.shared.icon(forFile: item.url.path))
-                                            .resizable()
-                                            .frame(width: 20, height: 20)
-                                        VStack(alignment: .leading, spacing: 1) {
-                                            HStack(spacing: 6) {
-                                                Text(item.displayName).lineLimit(1).truncationMode(.middle)
-                                                if index == 0 {
-                                                    Text("Oldest")
-                                                        .font(.caption2.weight(.semibold))
-                                                        .padding(.horizontal, 6).padding(.vertical, 1)
-                                                        .background(Color.green.opacity(0.15), in: Capsule())
-                                                        .foregroundStyle(.green)
-                                                }
-                                            }
-                                            Text((item.url.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath)
-                                                .font(.system(.caption2, design: .monospaced))
-                                                .foregroundStyle(.secondary)
-                                                .lineLimit(1).truncationMode(.middle)
+                                Image(systemName: selected ? "checkmark.square.fill" : "square")
+                                    .font(.system(size: 14))
+                                    .foregroundStyle(selected ? Color.accentColor : Color.secondary)
+                                Image(nsImage: NSWorkspace.shared.icon(forFile: item.url.path))
+                                    .resizable()
+                                    .frame(width: 20, height: 20)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    HStack(spacing: 6) {
+                                        Text(item.displayName)
+                                            .font(.system(size: 13, weight: .medium))
+                                            .lineLimit(1).truncationMode(.middle)
+                                        if index == 0 {
+                                            Text("Oldest")
+                                                .font(.system(size: 11, weight: .semibold))
+                                                .padding(.horizontal, 6).padding(.vertical, 1)
+                                                .background(Color.green.opacity(0.15), in: Capsule())
+                                                .foregroundStyle(.green)
                                         }
                                     }
+                                    Text((item.url.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath)
+                                        .font(.system(size: 11.5, design: .monospaced))
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1).truncationMode(.middle)
                                 }
-                                Spacer()
+                                Spacer(minLength: 8)
                                 if let date = item.modificationDate {
                                     Text(date.formatted(.relative(presentation: .named)))
-                                        .font(.caption).foregroundStyle(.secondary)
+                                        .font(.system(size: 12)).foregroundStyle(.secondary)
                                 }
                                 Text(ByteFormat.string(item.bytes))
-                                    .monospacedDigit().foregroundStyle(.secondary)
-                                    .frame(width: 70, alignment: .trailing)
+                                    .font(.system(size: 12.5).monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                                    .frame(width: 78, alignment: .trailing)
                                 Button {
                                     NSWorkspace.shared.activateFileViewerSelecting([item.url])
                                 } label: { Image(systemName: "magnifyingglass") }
                                     .buttonStyle(.borderless).help("Reveal in Finder")
+                            }
+                            .padding(.vertical, 3)
+                            .padding(.horizontal, 6)
+                            .background(selected ? Color.accentColor.opacity(0.08) : .clear,
+                                        in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                            .contentShape(Rectangle())
+                            .onTapGesture {
+                                let shift = NSEvent.modifierFlags.contains(.shift)
+                                model.scan.toggle(item, shiftHeld: shift, in: group.items)
                             }
                         }
                     }

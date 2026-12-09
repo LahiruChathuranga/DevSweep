@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import WidgetKit
 import DevSweepKit
 
 /// Dependency container. Everything is protocol-typed so tests can inject fakes.
@@ -16,6 +17,9 @@ final class AppEnvironment {
     let largeFiles: LargeFilesViewModel
     let duplicates: DuplicatesViewModel
     let settings: SettingsViewModel
+    var selectedRoute: AppRoute = .overview
+    var selectedXcodeTab: XcodeCleanerView.Tab = .files
+    private let widgetStore: WidgetSnapshotStore
 
     init(storageAnalytics: any StorageAnalyzing,
          scanEngine: any ScanEngine,
@@ -37,20 +41,29 @@ final class AppEnvironment {
          permissionChecker: any PermissionChecking,
          preferencesStore: any AppPreferencesStoring) {
         let historyVM = HistoryViewModel(store: historyStore)
-        let reloadHistory: @MainActor () async -> Void = { await historyVM.load() }
+        let overviewVM = OverviewViewModel(analytics: storageAnalytics)
+        let reloadAfterCleanup: @MainActor () async -> Void = {
+            await historyVM.load()
+            overviewVM.refreshVolumeOnly()
+        }
 
         self.storageAnalytics = storageAnalytics
-        self.overview = OverviewViewModel(analytics: storageAnalytics)
+        self.widgetStore = WidgetSnapshotStore()
+        self.overview = overviewVM
         self.history = historyVM
+        let runningMonitor = NSWorkspaceRunningAppsMonitor()
         self.smartScan = SmartScanViewModel(scanEngine: scanEngine, cleanupEngine: cleanupEngine,
-                                            history: historyStore, onHistoryUpdated: reloadHistory)
+                                            history: historyStore, runningAppsMonitor: runningMonitor,
+                                            onHistoryUpdated: reloadAfterCleanup)
         self.xcodeScan = SmartScanViewModel(scanEngine: xcodeScanEngine, cleanupEngine: xcodeCleanupEngine,
                                             history: historyStore, xcodeMonitor: xcodeMonitor,
-                                            onHistoryUpdated: reloadHistory)
+                                            runningAppsMonitor: runningMonitor,
+                                            onHistoryUpdated: reloadAfterCleanup)
         self.simulators = SimulatorsViewModel(service: simulatorService, history: historyStore,
-                                              onHistoryUpdated: reloadHistory)
+                                              onHistoryUpdated: reloadAfterCleanup)
         let devToolsScan = SmartScanViewModel(scanEngine: devToolsScanEngine, cleanupEngine: devToolsCleanupEngine,
-                                              history: historyStore, onHistoryUpdated: reloadHistory)
+                                              history: historyStore, runningAppsMonitor: runningMonitor,
+                                              onHistoryUpdated: reloadAfterCleanup)
         self.devTools = DevToolsViewModel(scan: devToolsScan, rootsStore: scanRootsStore)
         self.settings = SettingsViewModel(permissions: permissionChecker,
                                           preferences: preferencesStore,
@@ -59,12 +72,76 @@ final class AppEnvironment {
                                           history: historyStore)
         let largeFilesScan = SmartScanViewModel(scanEngine: largeFilesScanEngine,
                                                 cleanupEngine: largeFilesCleanupEngine,
-                                                history: historyStore, onHistoryUpdated: reloadHistory)
+                                                history: historyStore, onHistoryUpdated: reloadAfterCleanup)
         self.largeFiles = LargeFilesViewModel(scan: largeFilesScan, settings: largeFileSettings)
         let duplicatesScan = SmartScanViewModel(scanEngine: duplicatesScanEngine,
                                                 cleanupEngine: duplicatesCleanupEngine,
-                                                history: historyStore, onHistoryUpdated: reloadHistory)
+                                                history: historyStore, onHistoryUpdated: reloadAfterCleanup)
         self.duplicates = DuplicatesViewModel(scan: duplicatesScan, settings: duplicateSettings)
+
+        self.overview.onScanCompleted = { [weak self] in
+            self?.publishWidgetSnapshot()
+        }
+        self.settings.onDiskThresholdChanged = { [weak self] in
+            self?.publishWidgetSnapshot()
+        }
+    }
+
+    func currentWidgetSnapshot() -> WidgetSnapshot {
+        let warningBytes = Int64(settings.lowDiskWarningGB) * 1_000_000_000
+        let volume = overview.volume ?? (try? storageAnalytics.volumeInfo())
+        let summary = overview.summary
+        let slices = summary.categoryTotals.prefix(5).map {
+            WidgetCategorySlice(id: $0.category.rawValue, name: $0.category.displayName, bytes: $0.bytes)
+        }
+        return WidgetSnapshot(
+            volumeName: volume?.name ?? "Macintosh HD",
+            totalBytes: volume?.totalBytes ?? 0,
+            availableBytes: volume?.availableBytes ?? 0,
+            developmentBytes: summary.developmentBytes,
+            potentialCleanupBytes: summary.potentialCleanupBytes,
+            reviewRequiredBytes: summary.reviewRequiredBytes,
+            topCategories: slices,
+            totalRecoveredBytes: history.totalBytes,
+            lastScanDate: overview.lastScanDate,
+            warningThresholdBytes: warningBytes
+        )
+    }
+
+    func publishWidgetSnapshot() {
+        let snapshot = currentWidgetSnapshot()
+        try? widgetStore.save(snapshot)
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    /// Handles `devsweep://` deep links from Desktop Widgets and notifications.
+    func handleDeepLink(_ url: URL) {
+        guard url.scheme?.lowercased() == "devsweep" else { return }
+        switch (url.host ?? "").lowercased() {
+        case "overview":
+            selectedRoute = .overview
+        case "smart-scan", "smartscan":
+            selectedRoute = .smartScan
+            if smartScan.phase == .idle { smartScan.startScan() }
+        case "xcode":
+            selectedXcodeTab = .files
+            selectedRoute = .xcode
+        case "simulators":
+            selectedXcodeTab = .simulators
+            selectedRoute = .xcode
+        case "developer-tools", "devtools":
+            selectedRoute = .developerTools
+        case "large-files", "largefiles":
+            selectedRoute = .largeFiles
+        case "duplicates":
+            selectedRoute = .duplicates
+        case "history":
+            selectedRoute = .history
+        case "settings":
+            selectedRoute = .settings
+        default:
+            selectedRoute = .overview
+        }
     }
 
     static func live() -> AppEnvironment {

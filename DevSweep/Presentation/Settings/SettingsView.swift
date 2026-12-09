@@ -14,6 +14,7 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     header
                     permissionsCard
+                    menuBarAndWidgetCard
                     projectFoldersCard
                     largeFilesCard
                     updatesCard
@@ -82,6 +83,31 @@ struct SettingsView: View {
             .padding(.vertical, 4)
             .background(color.opacity(0.15), in: Capsule())
             .foregroundStyle(color)
+    }
+
+    private var menuBarAndWidgetCard: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 12) {
+                Label("Menu Bar & Disk Alerts", systemImage: "menubar.rectangle")
+                    .font(.headline)
+                Toggle("Show live disk status in the macOS Menu Bar", isOn: $model.showMenuBarExtra)
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Warn when free disk space drops below")
+                        Text("Used by the Menu Bar monitor and Desktop Widgets to highlight low-disk warnings.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Picker("Low disk warning", selection: $model.lowDiskWarningGB) {
+                        ForEach(SettingsViewModel.lowDiskWarningOptionsGB, id: \.self) { gb in
+                            Text("\(gb) GB").tag(gb)
+                        }
+                    }
+                    .labelsHidden()
+                    .frame(width: 110)
+                }
+            }
+        }
     }
 
     private var projectFoldersCard: some View {

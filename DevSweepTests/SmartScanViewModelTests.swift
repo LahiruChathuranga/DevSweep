@@ -96,6 +96,36 @@ struct SmartScanViewModelTests {
         #expect(model.selectedBytes == 0)
     }
 
+    @Test func shiftRangeSelectAllAndDeselectWork() async throws {
+        let now = Date(timeIntervalSince1970: 1_000_000_000)
+        let old = CleanupItem(url: URL(fileURLWithPath: "/t/old"), locationID: derivedData.id, locationName: derivedData.name,
+                              category: .xcode, bytes: 300, fileCount: 1, modificationDate: now.addingTimeInterval(-100 * 86_400))
+        let mid = CleanupItem(url: URL(fileURLWithPath: "/t/mid"), locationID: derivedData.id, locationName: derivedData.name,
+                              category: .xcode, bytes: 200, fileCount: 1, modificationDate: now.addingTimeInterval(-10 * 86_400))
+        let fresh = CleanupItem(url: URL(fileURLWithPath: "/t/fresh"), locationID: derivedData.id, locationName: derivedData.name,
+                                category: .xcode, bytes: 100, fileCount: 1, modificationDate: now)
+        let items = [old, mid, fresh]
+        let model = makeModel(batches: [ScanBatch(location: derivedData, items: items)])
+        model.startScan()
+        try await waitUntil { model.phase == .ready }
+
+        // Shift-click range selects old -> fresh
+        model.toggle(old, shiftHeld: false, in: items)
+        model.toggle(fresh, shiftHeld: true, in: items)
+        #expect(model.selection == Set(items.map(\.id)))
+
+        model.clearSelection()
+        model.selectStale(olderThanDays: 90, now: now)
+        #expect(model.selection == [old.id])
+
+        // Deselecting the last item closes confirmation sheet
+        model.requestCleanup()
+        #expect(model.isConfirmationPresented)
+        model.deselect(old)
+        #expect(model.selection.isEmpty)
+        #expect(!model.isConfirmationPresented)
+    }
+
     @Test func scanPopulatesGroupsSortedBySize() async throws {
         let model = makeModel(batches: sampleBatches)
         model.startScan()

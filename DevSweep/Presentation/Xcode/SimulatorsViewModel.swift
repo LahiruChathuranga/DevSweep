@@ -84,6 +84,12 @@ final class SimulatorsViewModel {
         }
     }
 
+    var deletableRuntimes: [SimulatorRuntime] { runtimes.filter(\.deletable) }
+
+    func selectDeletableRuntimes() {
+        runtimeSelection = Set(deletableRuntimes.map(\.identifier))
+    }
+
     func selectUnavailable() {
         selection = Set(unavailableDevices.filter(isSelectable).map(\.udid))
     }

@@ -1,5 +1,4 @@
 import SwiftUI
-import Charts
 
 /// Data entry for a horizontal ranked bar chart.
 struct RankedBarEntry: Identifiable, Equatable {
@@ -7,55 +6,79 @@ struct RankedBarEntry: Identifiable, Equatable {
     let label: String
     let bytes: Int64
     let color: Color
+    var detail: String? = nil
 }
 
-/// Native Swift Charts horizontal ranked bar chart with inline byte labels and optional click-to-filter.
+/// Zero-clipping, pixel-aligned horizontal ranked bar chart with fluid tracks and tabular byte labels.
 struct RankedBarChart: View {
     let entries: [RankedBarEntry]
     var selectedID: String? = nil
     var onSelect: ((String) -> Void)? = nil
 
+    @State private var hoveredID: String?
+
+    private var maxBytes: Int64 {
+        max(entries.map(\.bytes).max() ?? 1, 1)
+    }
+
     var body: some View {
-        Chart(entries) { entry in
-            BarMark(
-                x: .value("Size", entry.bytes),
-                y: .value("Category", entry.label)
-            )
-            .foregroundStyle(entry.color.opacity(selectedID == nil || selectedID == entry.id ? 0.88 : 0.3))
-            .cornerRadius(4)
-            .annotation(position: .trailing, alignment: .leading, spacing: 6) {
-                Text(ByteFormat.string(entry.bytes))
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .chartXAxis(.hidden)
-        .chartYAxis {
-            AxisMarks { value in
-                AxisValueLabel()
-                    .font(.caption)
-            }
-        }
-        .frame(height: max(84, CGFloat(entries.count) * 28))
-        .chartOverlay { proxy in
-            if let onSelect {
-                GeometryReader { geo in
-                    Rectangle().fill(.clear).contentShape(Rectangle())
-                        .onTapGesture { location in
-                            guard let plotFrame = proxy.plotFrame else { return }
-                            let y = location.y - geo[plotFrame].origin.y
-                            if let label: String = proxy.value(atY: y),
-                               let entry = entries.first(where: { $0.label == label }) {
-                                onSelect(entry.id)
-                            }
+        VStack(spacing: 8) {
+            ForEach(entries) { entry in
+                let fraction = min(1, max(0, Double(entry.bytes) / Double(maxBytes)))
+                let isDimmed = selectedID != nil && selectedID != entry.id
+                let isHovered = hoveredID == entry.id && onSelect != nil
+
+                HStack(spacing: 12) {
+                    Text(entry.label)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(isDimmed ? .tertiary : .primary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .frame(width: 165, alignment: .trailing)
+
+                    GeometryReader { proxy in
+                        ZStack(alignment: .leading) {
+                            Capsule()
+                                .fill(Color.primary.opacity(0.08))
+                            Capsule()
+                                .fill(entry.color.opacity(isDimmed ? 0.25 : 0.90))
+                                .frame(width: max(8, proxy.size.width * fraction))
+                                .animation(.smooth(duration: 0.25), value: fraction)
                         }
+                    }
+                    .frame(height: 10)
+
+                    HStack(spacing: 5) {
+                        Text(ByteFormat.string(entry.bytes))
+                            .font(.system(size: 12, weight: .medium).monospacedDigit())
+                            .foregroundStyle(isDimmed ? .tertiary : .primary)
+                        if let detail = entry.detail {
+                            Text(detail)
+                                .font(.system(size: 11))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .frame(width: entry.detail == nil ? 76 : 126, alignment: .trailing)
+                }
+                .padding(.vertical, 3)
+                .padding(.horizontal, 6)
+                .background(
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(isHovered ? Color.primary.opacity(0.06) : .clear)
+                )
+                .contentShape(Rectangle())
+                .onHover { hovering in
+                    hoveredID = hovering ? entry.id : nil
+                }
+                .onTapGesture {
+                    onSelect?(entry.id)
                 }
             }
         }
     }
 }
 
-/// Subtle inline proportional bar showing an item's share of the largest item in its group.
+/// Inline proportional bar showing an item's share of the largest item in its group.
 struct ProportionalRowBar: View {
     let fraction: Double
     let color: Color
@@ -63,13 +86,13 @@ struct ProportionalRowBar: View {
     var body: some View {
         GeometryReader { proxy in
             ZStack(alignment: .leading) {
-                Capsule().fill(Color.secondary.opacity(0.12))
+                Capsule().fill(Color.primary.opacity(0.10))
                 Capsule()
-                    .fill(color.opacity(0.75))
-                    .frame(width: max(3, proxy.size.width * min(1, max(0, fraction))))
+                    .fill(color.opacity(0.85))
+                    .frame(width: max(5, proxy.size.width * min(1, max(0, fraction))))
             }
         }
-        .frame(width: 64, height: 5)
+        .frame(width: 88, height: 6)
     }
 }
 
@@ -85,18 +108,16 @@ struct SelectionImpactBar: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            GeometryReader { proxy in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Color.secondary.opacity(0.16))
-                    Capsule()
-                        .fill(tint)
-                        .frame(width: selectedBytes > 0 ? max(4, proxy.size.width * fraction) : 0)
-                        .animation(.smooth(duration: 0.25), value: fraction)
-                }
+        GeometryReader { proxy in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.primary.opacity(0.12))
+                Capsule()
+                    .fill(tint)
+                    .frame(width: selectedBytes > 0 ? max(5, proxy.size.width * fraction) : 0)
+                    .animation(.smooth(duration: 0.25), value: fraction)
             }
-            .frame(width: 140, height: 6)
         }
+        .frame(width: 160, height: 6)
     }
 }
 

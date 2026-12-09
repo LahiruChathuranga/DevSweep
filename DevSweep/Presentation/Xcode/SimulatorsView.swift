@@ -1,8 +1,16 @@
 import SwiftUI
+import AppKit
 import DevSweepKit
 
 struct SimulatorsView: View {
     @Bindable var model: SimulatorsViewModel
+    @State private var isSimulatorAppRunning = false
+
+    private func refreshSimulatorAppStatus() {
+        isSimulatorAppRunning = NSWorkspace.shared.runningApplications.contains {
+            $0.bundleIdentifier == DevAppCatalog.simulator.bundleIdentifier
+        }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -13,8 +21,24 @@ struct SimulatorsView: View {
                         ProgressView("Reading simulators…").frame(maxWidth: .infinity).padding(.top, 60)
                     case .failed(let message):
                         ContentUnavailableView(message, systemImage: "exclamationmark.triangle")
-                    case .ready, .deleting, .done:
+                    case .deleting:
+                        CleaningProgressCard(
+                            title: "Deleting selected simulators via simctl…",
+                            done: 0,
+                            total: max(1, model.totalSelectedCount),
+                            currentItemName: model.selectedRuntimes.first?.displayName ?? model.selectedDevices.first?.name,
+                            totalBytes: model.totalSelectedBytes,
+                            tint: .red,
+                            indeterminate: true
+                        )
+                    case .ready, .done:
                         if model.phase == .done { resultCard }
+                        if isSimulatorAppRunning {
+                            WarningBanner(
+                                title: "Simulator is running.",
+                                detail: "Quit Simulator.app before deleting devices or runtimes so active simulators can shut down cleanly."
+                            )
+                        }
                         storageSummaryCard
                         WarningBanner(
                             title: "Simulator deletion is permanent.",
@@ -28,28 +52,33 @@ struct SimulatorsView: View {
             }
             if model.phase == .ready || model.phase == .deleting || model.phase == .done { bottomBar }
         }
-        .task { if model.phase == .idle { await model.load() } }
+        .task {
+            refreshSimulatorAppStatus()
+            if model.phase == .idle { await model.load() }
+        }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didLaunchApplicationNotification)) { _ in
+            refreshSimulatorAppStatus()
+        }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didTerminateApplicationNotification)) { _ in
+            refreshSimulatorAppStatus()
+        }
         .sheet(isPresented: $model.isConfirmationPresented) {
             SimulatorConfirmationSheet(model: model)
         }
     }
 
+    @ViewBuilder
     private var resultCard: some View {
-        Card {
-            if let report = model.lastReport {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("\(ByteFormat.string(report.bytesRecovered)) deleted").font(.title2.weight(.semibold))
-                    Text("\(report.removedCount) simulator items permanently deleted")
-                    if report.failedCount + report.rejectedCount > 0 {
-                        Label("\(report.failedCount + report.rejectedCount) simulators were skipped or failed and were left untouched.",
-                              systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
-                    }
-                    if let message = model.historyError {
-                        Label(message, systemImage: "clock.badge.exclamationmark").foregroundStyle(.orange)
-                    }
-                    Button("Continue") { model.dismissResult() }
-                }
-            }
+        if let report = model.lastReport {
+            CleanupSuccessCard(
+                bytesRecovered: report.bytesRecovered,
+                itemCount: report.removedCount,
+                verb: "permanently deleted",
+                subtitle: "Removed via xcrun simctl.",
+                skippedCount: report.failedCount + report.rejectedCount,
+                historyError: model.historyError,
+                onContinue: { model.dismissResult() }
+            )
         }
     }
 
@@ -134,11 +163,17 @@ struct SimulatorsView: View {
         return Card {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Text("Installed runtimes · \(model.runtimes.count)").font(.headline)
+                    Text("Installed runtimes · \(model.runtimes.count)").font(.system(size: 14, weight: .semibold))
                     Spacer()
-                    Text("\(ByteFormat.string(model.runtimeBytes)) · deletable runtimes can be removed via simctl")
-                        .font(.caption).foregroundStyle(.secondary)
+                    if !model.deletableRuntimes.isEmpty {
+                        Button("Select \(model.deletableRuntimes.count) deletable") {
+                            model.selectDeletableRuntimes()
+                        }
+                        .controlSize(.small)
+                    }
                 }
+                Text("Simulator OS images used by Xcode to run virtual iOS, watchOS, tvOS, and visionOS devices. Removing a runtime deletes its devices; you can re-download it in Xcode anytime.")
+                    .font(.system(size: 12)).foregroundStyle(.secondary)
                 if let message = model.runtimeError {
                     Text(message).foregroundStyle(.secondary)
                 } else if model.runtimes.isEmpty {
@@ -208,12 +243,14 @@ struct SimulatorsView: View {
 
 struct SimulatorConfirmationSheet: View {
     var model: SimulatorsViewModel
+    @State private var acknowledgedPermanent = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Permanently delete \(model.totalSelectedCount) simulator items?")
-                .font(.title2.weight(.semibold))
+                .font(.title3.weight(.semibold))
             Text("\(ByteFormat.string(model.totalSelectedBytes)) will be freed. Deleted simulators and runtimes cannot be recovered from the Trash.")
+                .font(.system(size: 13))
                 .foregroundStyle(.secondary)
             if !model.selectedRuntimes.isEmpty {
                 WarningBanner(
@@ -227,9 +264,9 @@ struct SimulatorConfirmationSheet: View {
                         ForEach(model.selectedRuntimes) { runtime in
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(runtime.displayName)
+                                    Text(runtime.displayName).font(.system(size: 13, weight: .medium))
                                     Text("Build \(runtime.build) · \(runtime.identifier)")
-                                        .font(.caption).foregroundStyle(.secondary)
+                                        .font(.system(size: 11.5, design: .monospaced)).foregroundStyle(.secondary)
                                 }
                                 Spacer()
                                 Text(ByteFormat.string(runtime.sizeBytes)).monospacedDigit().foregroundStyle(.secondary)
@@ -242,8 +279,10 @@ struct SimulatorConfirmationSheet: View {
                         ForEach(model.selectedDevices) { device in
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(device.name)
-                                    Text(device.runtimeName).font(.caption).foregroundStyle(.secondary)
+                                    Text(device.name).font(.system(size: 13, weight: .medium))
+                                    Text("\(device.runtimeName) · \((device.directory.path as NSString).abbreviatingWithTildeInPath)")
+                                        .font(.system(size: 11.5, design: .monospaced)).foregroundStyle(.secondary)
+                                        .lineLimit(1).truncationMode(.middle)
                                 }
                                 Spacer()
                                 Text(ByteFormat.string(device.bytes)).monospacedDigit().foregroundStyle(.secondary)
@@ -253,14 +292,20 @@ struct SimulatorConfirmationSheet: View {
                 }
             }
             .frame(minHeight: 200)
+
+            Toggle("I understand deleted simulators and runtimes cannot be restored from the Trash.",
+                   isOn: $acknowledgedPermanent)
+                .font(.system(size: 12.5))
+
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel) { model.cancelConfirmation() }.keyboardShortcut(.cancelAction)
                 Button("Delete Permanently") { Task { await model.confirmDelete() } }
                     .buttonStyle(.borderedProminent).tint(.red)
+                    .disabled(!acknowledgedPermanent)
             }
         }
         .padding(24)
-        .frame(width: 580)
+        .frame(width: 600)
     }
 }

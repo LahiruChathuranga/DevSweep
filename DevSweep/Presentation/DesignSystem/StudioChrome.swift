@@ -150,6 +150,7 @@ struct GlassPill<Content: View>: View {
                 )
             )
             .shadow(color: Color.black.opacity(scheme == .dark ? 0.22 : 0.06), radius: 4, y: 1)
+            .contentShape(Capsule())
     }
 }
 

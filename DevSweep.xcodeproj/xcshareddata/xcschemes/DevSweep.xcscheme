@@ -21,6 +21,20 @@
                ReferencedContainer = "container:DevSweep.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "YES"
+            buildForProfiling = "YES"
+            buildForArchiving = "YES"
+            buildForAnalyzing = "YES">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "DA10F004B0E16532A7EEA79D"
+               BuildableName = "DevSweepWidgets.appex"
+               BlueprintName = "DevSweepWidgets"
+               ReferencedContainer = "container:DevSweep.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
       </BuildActionEntries>
    </BuildAction>
    <TestAction

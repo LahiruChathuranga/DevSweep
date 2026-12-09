@@ -59,6 +59,8 @@ struct DevToolsView: View {
                                     Image(systemName: "xmark.circle.fill")
                                         .font(.caption2)
                                         .foregroundStyle(.secondary)
+                                        .frame(width: 18, height: 18)
+                                        .contentShape(Circle())
                                 }
                                 .buttonStyle(.plain)
                                 .help("Remove folder from scan")

@@ -20,6 +20,15 @@ struct LargeFilesView: View {
                     switch model.scan.phase {
                     case .idle:
                         intro
+                    case .cleaning:
+                        CleaningProgressCard(
+                            title: "Moving files to Trash…",
+                            done: model.scan.cleanupProgress.done,
+                            total: model.scan.cleanupProgress.total,
+                            currentItemName: model.scan.cleaningItemName,
+                            totalBytes: model.scan.cleaningTotalBytes,
+                            tint: .purple
+                        )
                     case .done:
                         resultCard
                         if !model.allItems.isEmpty {
@@ -95,12 +104,13 @@ struct LargeFilesView: View {
             .background(isSelected ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.12),
                         in: Capsule())
             .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
+            .contentShape(Capsule())
     }
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(headerTitle).font(.system(size: 30, weight: .bold, design: .rounded))
-            Text(headerSubtitle).foregroundStyle(.secondary)
+            Text(headerTitle).font(.system(size: 24, weight: .bold, design: .rounded))
+            Text(headerSubtitle).font(.system(size: 13)).foregroundStyle(.secondary)
             if model.scan.phase == .scanning { ProgressView().controlSize(.small).padding(.top, 4) }
         }
     }
@@ -145,47 +155,44 @@ struct LargeFilesView: View {
         }
     }
 
+    @ViewBuilder
     private var resultCard: some View {
-        Card {
-            if let report = model.scan.lastReport {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("\(ByteFormat.string(report.bytesRecovered)) moved to Trash")
-                        .font(.title2.weight(.semibold))
-                    Text("\(report.trashedCount) files")
-                    if report.failedCount + report.rejectedCount > 0 {
-                        Label("\(report.failedCount + report.rejectedCount) items were skipped or failed and were left untouched.",
-                              systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
-                    }
-                    if let message = model.scan.historyError {
-                        Label(message, systemImage: "clock.badge.exclamationmark").foregroundStyle(.orange)
-                    }
-                    Button("Continue") { model.scan.dismissResult() }.padding(.top, 4)
-                }
-            }
+        if let report = model.scan.lastReport {
+            CleanupSuccessCard(
+                bytesRecovered: report.bytesRecovered,
+                itemCount: report.trashedCount,
+                verb: "moved to Trash",
+                subtitle: "Restore anytime from the Trash with Put Back.",
+                skippedCount: report.failedCount + report.rejectedCount,
+                historyError: model.scan.historyError,
+                onContinue: { model.scan.dismissResult() }
+            )
         }
     }
 
     @ViewBuilder
     private var kindBreakdownCard: some View {
-        let totals = Dictionary(grouping: model.allItems) { LargeFileKind.kind(for: $0.url) }
-            .mapValues { $0.reduce(Int64(0)) { $0 + $1.bytes } }
-        let entries = totals
-            .map { kind, bytes in
-                RankedBarEntry(id: kind.rawValue, label: kind.displayName, bytes: bytes, color: color(for: kind))
+        let grouped = Dictionary(grouping: model.allItems) { LargeFileKind.kind(for: $0.url) }
+        let entries = grouped
+            .map { kind, items in
+                let bytes = items.reduce(Int64(0)) { $0 + $1.bytes }
+                let countLabel = "\(items.count) \(items.count == 1 ? "file" : "files")"
+                return RankedBarEntry(id: kind.rawValue, label: kind.displayName, bytes: bytes,
+                                      color: color(for: kind), detail: countLabel)
             }
             .sorted { $0.bytes > $1.bytes }
         if entries.count > 1 {
             Card {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 10) {
                     HStack {
-                        Text("Breakdown by file type").font(.headline)
+                        Text("Breakdown by file type").font(.system(size: 14, weight: .semibold))
                         Spacer()
                         if model.selectedKind != nil {
                             Button("Show all") { model.selectedKind = nil }
                                 .controlSize(.small)
                         } else {
                             Text("Click a bar to filter")
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(.system(size: 11.5)).foregroundStyle(.secondary)
                         }
                     }
                     RankedBarChart(entries: entries, selectedID: model.selectedKind?.rawValue) { tappedID in
@@ -195,6 +202,20 @@ struct LargeFilesView: View {
                     }
                 }
             }
+        }
+    }
+
+    private func usageHint(for kind: LargeFileKind) -> String {
+        switch kind {
+        case .diskImage: "Disk image / installer — usually safe to remove once installed"
+        case .archive: "Compressed archive — safe if already extracted or backed up"
+        case .aiModel: "Local AI model weights — can be re-downloaded if needed"
+        case .video: "Video recording or export — check before removing"
+        case .audio: "Audio file — check before removing"
+        case .image: "Image or design asset — check before removing"
+        case .document: "Document or PDF — check before removing"
+        case .developer: "Build artifact, database, or package"
+        case .other: "Review in Finder before removing"
         }
     }
 
@@ -213,75 +234,105 @@ struct LargeFilesView: View {
     }
 
     private var fileList: some View {
-        let maxBytes = max(model.filteredItems.map(\.bytes).max() ?? 1, 1)
-        return Card {
-            VStack(alignment: .leading, spacing: 8) {
-                if model.filteredItems.isEmpty && model.scan.phase != .scanning {
-                    Text("No matching files.")
-                        .foregroundStyle(.secondary)
-                } else {
-                    HStack(spacing: 10) {
-                        CardEyebrow("Name")
-                        Spacer()
-                        CardEyebrow("Kind").frame(width: 82, alignment: .center)
-                        CardEyebrow("Modified").frame(width: 82, alignment: .trailing)
-                        Spacer().frame(width: 64)
-                        CardEyebrow("Size").frame(width: 72, alignment: .trailing)
-                        Spacer().frame(width: 20)
+        let visible = model.filteredItems
+        let maxBytes = max(visible.map(\.bytes).max() ?? 1, 1)
+        return VStack(alignment: .leading, spacing: 10) {
+            if !visible.isEmpty {
+                HStack(spacing: 8) {
+                    Button("Select All Visible (\(visible.count))") {
+                        model.scan.selectItems(visible)
                     }
-                    .padding(.bottom, 2)
-                    Divider()
-                    ForEach(model.filteredItems) { item in
-                        let kind = LargeFileKind.kind(for: item.url)
+                    .controlSize(.small)
+                    if !model.scan.selection.isEmpty {
+                        Button("Clear") { model.scan.clearSelection() }
+                            .controlSize(.small)
+                    }
+                    Spacer()
+                    Text("Tip: Shift-click rows to select a range")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Card(padding: 16) {
+                VStack(alignment: .leading, spacing: 8) {
+                    if visible.isEmpty && model.scan.phase != .scanning {
+                        Text("No matching files.")
+                            .foregroundStyle(.secondary)
+                    } else {
                         HStack(spacing: 10) {
-                            Toggle(isOn: Binding(
-                                get: { model.scan.isSelected(item) },
-                                set: { _ in model.scan.toggle(item) }
-                            )) {
-                                HStack(spacing: 8) {
-                                    Image(nsImage: NSWorkspace.shared.icon(forFile: item.url.path))
-                                        .resizable()
-                                        .frame(width: 22, height: 22)
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(item.displayName).lineLimit(1).truncationMode(.middle)
-                                        Text((item.url.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath)
-                                            .font(.caption2)
-                                            .foregroundStyle(.secondary)
-                                            .lineLimit(1)
-                                            .truncationMode(.middle)
-                                    }
-                                }
-                            }
+                            CardEyebrow("Name & Usage")
                             Spacer()
-                            Text(item.locationName)
-                                .font(.caption2)
-                                .padding(.horizontal, 7)
-                                .padding(.vertical, 2)
-                                .background(color(for: kind).opacity(0.14), in: Capsule())
-                                .foregroundStyle(color(for: kind))
-                            if let date = item.modificationDate {
-                                Text(date.formatted(.relative(presentation: .named)))
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            ProportionalRowBar(fraction: Double(item.bytes) / Double(maxBytes),
-                                               color: color(for: kind))
-                            Text(ByteFormat.string(item.bytes))
-                                .monospacedDigit()
-                                .fontWeight(.medium)
-                                .frame(width: 72, alignment: .trailing)
-                            Button {
-                                NSWorkspace.shared.activateFileViewerSelecting([item.url])
-                            } label: { Image(systemName: "magnifyingglass") }
-                                .buttonStyle(.borderless)
-                                .help("Reveal in Finder")
+                            CardEyebrow("Kind").frame(width: 92, alignment: .center)
+                            CardEyebrow("Modified").frame(width: 96, alignment: .trailing)
+                            Spacer().frame(width: 88)
+                            CardEyebrow("Size").frame(width: 78, alignment: .trailing)
+                            Spacer().frame(width: 22)
                         }
-                        if item.id != model.filteredItems.last?.id { Divider() }
+                        .padding(.horizontal, 6)
+                        .padding(.bottom, 2)
+                        Divider()
+                        ForEach(visible) { item in
+                            let kind = LargeFileKind.kind(for: item.url)
+                            let selected = model.scan.isSelected(item)
+                            HStack(spacing: 10) {
+                                Image(systemName: selected ? "checkmark.square.fill" : "square")
+                                    .font(.system(size: 14))
+                                    .foregroundStyle(selected ? Color.accentColor : Color.secondary)
+                                Image(nsImage: NSWorkspace.shared.icon(forFile: item.url.path))
+                                    .resizable()
+                                    .frame(width: 22, height: 22)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(item.displayName)
+                                        .font(.system(size: 13, weight: .medium))
+                                        .lineLimit(1).truncationMode(.middle)
+                                    Text("\((item.url.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath) · \(usageHint(for: kind))")
+                                        .font(.system(size: 11))
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                        .truncationMode(.middle)
+                                }
+                                Spacer(minLength: 8)
+                                Text(item.locationName)
+                                    .font(.system(size: 11, weight: .medium))
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 3)
+                                    .background(color(for: kind).opacity(0.14), in: Capsule())
+                                    .foregroundStyle(color(for: kind))
+                                    .frame(width: 92, alignment: .center)
+                                Text(item.modificationDate?.formatted(.relative(presentation: .named)) ?? "—")
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                                    .frame(width: 96, alignment: .trailing)
+                                ProportionalRowBar(fraction: Double(item.bytes) / Double(maxBytes),
+                                                   color: color(for: kind))
+                                Text(ByteFormat.string(item.bytes))
+                                    .font(.system(size: 12.5, weight: .medium).monospacedDigit())
+                                    .frame(width: 78, alignment: .trailing)
+                                Button {
+                                    NSWorkspace.shared.activateFileViewerSelecting([item.url])
+                                } label: { Image(systemName: "magnifyingglass") }
+                                    .buttonStyle(.borderless)
+                                    .frame(width: 22)
+                                    .help("Reveal in Finder")
+                            }
+                            .padding(.vertical, 4)
+                            .padding(.horizontal, 6)
+                            .background(selected ? Color.accentColor.opacity(0.08) : .clear,
+                                        in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                            .contentShape(Rectangle())
+                            .onTapGesture {
+                                let shift = NSEvent.modifierFlags.contains(.shift)
+                                model.scan.toggle(item, shiftHeld: shift, in: visible)
+                            }
+                            if item.id != visible.last?.id { Divider() }
+                        }
                     }
                 }
             }
+            .disabled(model.scan.phase == .cleaning)
         }
-        .disabled(model.scan.phase == .cleaning)
     }
 
     private var bottomBar: some View {

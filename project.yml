@@ -23,10 +23,14 @@ targets:
       - DevSweep
     dependencies:
       - package: DevSweepKit
+      - target: DevSweepWidgets
+        embed: true
     entitlements:
       path: DevSweep/DevSweep.entitlements
       properties:
         com.apple.security.app-sandbox: false
+        com.apple.security.application-groups:
+          - BK5748GW3W.com.devsweep.shared
     info:
       path: DevSweep/Info.plist
       properties:
@@ -36,11 +40,42 @@ targets:
         LSApplicationCategoryType: public.app-category.developer-tools
         LSMinimumSystemVersion: "14.0"
         NSHumanReadableCopyright: "Copyright © DevSweep"
+        CFBundleURLTypes:
+          - CFBundleURLName: com.devsweep.app
+            CFBundleURLSchemes:
+              - devsweep
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.devsweep.app
         GENERATE_INFOPLIST_FILE: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  DevSweepWidgets:
+    type: app-extension
+    platform: macOS
+    sources:
+      - DevSweepWidgets
+    dependencies:
+      - package: DevSweepKit
+    entitlements:
+      path: DevSweepWidgets/DevSweepWidgets.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.application-groups:
+          - BK5748GW3W.com.devsweep.shared
+    info:
+      path: DevSweepWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: DevSweep Widgets
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSMinimumSystemVersion: "14.0"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.devsweep.app.widgets
+        GENERATE_INFOPLIST_FILE: NO
+        SKIP_INSTALL: YES
   DevSweepTests:
     type: bundle.unit-test
     platform: macOS
@@ -53,6 +88,7 @@ schemes:
     build:
       targets:
         DevSweep: all
+        DevSweepWidgets: all
     test:
       targets:
         - DevSweepTests
