@@ -55,6 +55,7 @@ struct RootView: View {
         }
         .task {
             await environment.history.load()
+            environment.publishWidgetSnapshot()
         }
         .onOpenURL { url in
             environment.handleDeepLink(url)

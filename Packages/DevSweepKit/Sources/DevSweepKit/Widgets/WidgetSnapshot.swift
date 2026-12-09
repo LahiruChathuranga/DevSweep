@@ -124,35 +124,50 @@ public struct WidgetSnapshot: Codable, Sendable, Equatable {
     }
 }
 
-/// Persists `WidgetSnapshot` as JSON in the shared App Group container (with Application Support fallback).
-public struct WidgetSnapshotStore: Sendable {
-    private let fileURL: URL
+/// Persists `WidgetSnapshot` via App Group `UserDefaults` (cfprefsd IPC works reliably between
+/// the non-sandboxed DevSweep app and the sandboxed WidgetKit extension), with an optional file URL for tests.
+public struct WidgetSnapshotStore: @unchecked Sendable {
+    private static let defaultsKey = "devsweep.widgetSnapshot.v1"
+
+    private let fileURL: URL?
+    private let defaults: UserDefaults?
 
     public init(fileURL: URL? = nil, appGroupID: String = WidgetSnapshot.appGroupID) {
-        if let fileURL {
-            self.fileURL = fileURL
-        } else if let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupID) {
-            self.fileURL = container.appendingPathComponent("widget-snapshot.json")
-        } else {
-            let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-                ?? FileManager.default.temporaryDirectory
-            self.fileURL = appSupport.appendingPathComponent("DevSweep/widget-snapshot.json")
-        }
+        self.fileURL = fileURL
+        self.defaults = fileURL == nil ? UserDefaults(suiteName: appGroupID) : nil
     }
 
     public func save(_ snapshot: WidgetSnapshot) throws {
-        try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(),
-                                                withIntermediateDirectories: true)
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         let data = try encoder.encode(snapshot)
-        try data.write(to: fileURL, options: .atomic)
+
+        if let fileURL {
+            try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(),
+                                                    withIntermediateDirectories: true)
+            try data.write(to: fileURL, options: .atomic)
+            return
+        }
+
+        if let defaults {
+            defaults.set(data, forKey: Self.defaultsKey)
+            defaults.synchronize()
+        }
     }
 
     public func load() -> WidgetSnapshot? {
-        guard let data = try? Data(contentsOf: fileURL) else { return nil }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        return try? decoder.decode(WidgetSnapshot.self, from: data)
+
+        if let fileURL {
+            guard let data = try? Data(contentsOf: fileURL) else { return nil }
+            return try? decoder.decode(WidgetSnapshot.self, from: data)
+        }
+
+        if let data = defaults?.data(forKey: Self.defaultsKey),
+           let decoded = try? decoder.decode(WidgetSnapshot.self, from: data) {
+            return decoded
+        }
+        return nil
     }
 }

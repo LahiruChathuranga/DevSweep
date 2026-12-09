@@ -44,7 +44,7 @@ final class AppEnvironment {
         let overviewVM = OverviewViewModel(analytics: storageAnalytics)
         let reloadAfterCleanup: @MainActor () async -> Void = {
             await historyVM.load()
-            overviewVM.refreshVolumeOnly()
+            overviewVM.refresh()
         }
 
         self.storageAnalytics = storageAnalytics
@@ -91,26 +91,38 @@ final class AppEnvironment {
         let warningBytes = Int64(settings.lowDiskWarningGB) * 1_000_000_000
         let volume = overview.volume ?? (try? storageAnalytics.volumeInfo())
         let summary = overview.summary
-        let slices = summary.categoryTotals.prefix(5).map {
-            WidgetCategorySlice(id: $0.category.rawValue, name: $0.category.displayName, bytes: $0.bytes)
-        }
+        let hasLiveScan = overview.lastScanDate != nil || !summary.categoryTotals.isEmpty
+        let cached = hasLiveScan ? nil : widgetStore.load()
+
+        let slices = hasLiveScan
+            ? summary.categoryTotals.prefix(5).map {
+                WidgetCategorySlice(id: $0.category.rawValue, name: $0.category.displayName, bytes: $0.bytes)
+            }
+            : (cached?.topCategories ?? [])
+
         return WidgetSnapshot(
-            volumeName: volume?.name ?? "Macintosh HD",
-            totalBytes: volume?.totalBytes ?? 0,
-            availableBytes: volume?.availableBytes ?? 0,
-            developmentBytes: summary.developmentBytes,
-            potentialCleanupBytes: summary.potentialCleanupBytes,
-            reviewRequiredBytes: summary.reviewRequiredBytes,
+            volumeName: volume?.name ?? cached?.volumeName ?? "Macintosh HD",
+            totalBytes: volume?.totalBytes ?? cached?.totalBytes ?? 0,
+            availableBytes: volume?.availableBytes ?? cached?.availableBytes ?? 0,
+            developmentBytes: hasLiveScan ? summary.developmentBytes : (cached?.developmentBytes ?? 0),
+            potentialCleanupBytes: hasLiveScan ? summary.potentialCleanupBytes : (cached?.potentialCleanupBytes ?? 0),
+            reviewRequiredBytes: hasLiveScan ? summary.reviewRequiredBytes : (cached?.reviewRequiredBytes ?? 0),
             topCategories: slices,
             totalRecoveredBytes: history.totalBytes,
-            lastScanDate: overview.lastScanDate,
+            lastScanDate: overview.lastScanDate ?? cached?.lastScanDate,
             warningThresholdBytes: warningBytes
         )
     }
 
     func publishWidgetSnapshot() {
         let snapshot = currentWidgetSnapshot()
-        try? widgetStore.save(snapshot)
+        do {
+            try widgetStore.save(snapshot)
+            DevSweepLog.scan.info("Published widget snapshot: free=\(snapshot.availableBytes) safe=\(snapshot.potentialCleanupBytes) categories=\(snapshot.topCategories.count)")
+        } catch {
+            DevSweepLog.scan.error("Failed to save widget snapshot: \(error.localizedDescription, privacy: .public)")
+        }
+        WidgetCenter.shared.reloadTimelines(ofKind: "com.devsweep.widget.disk")
         WidgetCenter.shared.reloadAllTimelines()
     }
 

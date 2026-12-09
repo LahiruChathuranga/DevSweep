@@ -44,4 +44,27 @@ struct WidgetSnapshotTests {
         let loaded = store.load()
         #expect(loaded == original)
     }
+
+    @Test func storeRoundTripsSnapshotViaAppGroupUserDefaults() throws {
+        let suiteName = "devsweep.tests.\(UUID().uuidString)"
+        defer { UserDefaults.standard.removePersistentDomain(forName: suiteName) }
+
+        let store = WidgetSnapshotStore(appGroupID: suiteName)
+        let original = WidgetSnapshot(
+            volumeName: "Macintosh HD", totalBytes: 494_384_795_648, availableBytes: 71_930_000_000,
+            developmentBytes: 88_000_000_000, potentialCleanupBytes: 24_500_000_000,
+            reviewRequiredBytes: 63_500_000_000,
+            topCategories: [
+                WidgetCategorySlice(id: "xcode", name: "Xcode", bytes: 48_000_000_000),
+                WidgetCategorySlice(id: "simulators", name: "Simulators", bytes: 40_000_000_000)
+            ],
+            totalRecoveredBytes: 12_000_000_000,
+            lastScanDate: Date(timeIntervalSince1970: 1_750_000_000),
+            warningThresholdBytes: 25_000_000_000
+        )
+
+        try store.save(original)
+        let loaded = store.load()
+        #expect(loaded == original)
+    }
 }

@@ -1,6 +1,17 @@
 import WidgetKit
 import SwiftUI
+import AppIntents
 import DevSweepKit
+
+struct RefreshDiskWidgetIntent: AppIntent {
+    static let title: LocalizedStringResource = "Refresh Disk Status"
+    static let description = IntentDescription("Refreshes live disk space and developer storage snapshot.")
+
+    func perform() async throws -> some IntentResult {
+        WidgetCenter.shared.reloadTimelines(ofKind: DevSweepDiskWidget.widgetKind)
+        return .result()
+    }
+}
 
 struct DiskWidgetEntry: TimelineEntry {
     let date: Date
@@ -16,18 +27,22 @@ struct DiskWidgetProvider: TimelineProvider {
     }
 
     func getSnapshot(in context: Context, completion: @escaping (DiskWidgetEntry) -> Void) {
-        completion(DiskWidgetEntry(date: Date(), snapshot: liveSnapshot()))
+        if context.isPreview, store.load() == nil {
+            completion(DiskWidgetEntry(date: Date(), snapshot: liveSnapshot(fallbackToPlaceholder: true)))
+        } else {
+            completion(DiskWidgetEntry(date: Date(), snapshot: liveSnapshot(fallbackToPlaceholder: false)))
+        }
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<DiskWidgetEntry>) -> Void) {
         let now = Date()
-        let entry = DiskWidgetEntry(date: now, snapshot: liveSnapshot())
-        let nextRefresh = Calendar.current.date(byAdding: .minute, value: 30, to: now) ?? now.addingTimeInterval(1800)
+        let entry = DiskWidgetEntry(date: now, snapshot: liveSnapshot(fallbackToPlaceholder: false))
+        let nextRefresh = Calendar.current.date(byAdding: .minute, value: 15, to: now) ?? now.addingTimeInterval(900)
         completion(Timeline(entries: [entry], policy: .after(nextRefresh)))
     }
 
-    private func liveSnapshot() -> WidgetSnapshot {
-        let base = store.load() ?? WidgetSnapshot(
+    private func liveSnapshot(fallbackToPlaceholder: Bool) -> WidgetSnapshot {
+        let base = store.load() ?? (fallbackToPlaceholder ? .placeholder() : WidgetSnapshot(
             volumeName: "Macintosh HD",
             totalBytes: 0,
             availableBytes: 0,
@@ -37,8 +52,10 @@ struct DiskWidgetProvider: TimelineProvider {
             topCategories: [],
             totalRecoveredBytes: 0,
             lastScanDate: nil
-        )
-        if let volume = try? fileSystem.volumeInfo(for: URL(fileURLWithPath: "/")) {
+        ))
+        // Try root "/" first, then fall back to the widget's sandbox home volume (always permitted).
+        if let volume = (try? fileSystem.volumeInfo(for: URL(fileURLWithPath: "/")))
+            ?? (try? fileSystem.volumeInfo(for: FileManager.default.homeDirectoryForCurrentUser)) {
             return base.withLiveVolume(volume)
         }
         return base
@@ -46,7 +63,8 @@ struct DiskWidgetProvider: TimelineProvider {
 }
 
 struct DevSweepDiskWidget: Widget {
-    let kind = "com.devsweep.widget.disk"
+    nonisolated static let widgetKind = "com.devsweep.widget.disk"
+    let kind = DevSweepDiskWidget.widgetKind
 
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: DiskWidgetProvider()) { entry in
@@ -85,48 +103,56 @@ private struct SmallDiskWidgetView: View {
 
     var body: some View {
         let tint = healthColor(snapshot.healthLevel)
-        VStack(spacing: 8) {
+        VStack(spacing: 6) {
             HStack {
                 Text("DevSweep")
-                    .font(.caption2.weight(.bold))
+                    .font(.system(size: 11, weight: .bold))
                     .foregroundStyle(.secondary)
                 Spacer()
                 Circle().fill(tint).frame(width: 7, height: 7)
             }
 
+            Spacer(minLength: 0)
+
             ZStack {
-                Circle().stroke(.quaternary, lineWidth: 10)
+                Circle()
+                    .stroke(Color.primary.opacity(0.12), lineWidth: 8)
                 Circle()
                     .trim(from: 0, to: snapshot.usedFraction)
-                    .stroke(tint, style: StrokeStyle(lineWidth: 10, lineCap: .round))
+                    .stroke(tint, style: StrokeStyle(lineWidth: 8, lineCap: .round))
                     .rotationEffect(.degrees(-90))
-                VStack(spacing: 1) {
+                VStack(spacing: 0) {
                     Text("\(Int((snapshot.usedFraction * 100).rounded()))%")
-                        .font(.system(.title3, design: .rounded, weight: .bold))
+                        .font(.system(size: 16, weight: .bold, design: .rounded))
                         .monospacedDigit()
                     Text("used")
                         .font(.system(size: 9))
                         .foregroundStyle(.secondary)
                 }
             }
-            .frame(width: 72, height: 72)
+            .frame(width: 60, height: 60)
 
-            VStack(spacing: 2) {
+            Spacer(minLength: 0)
+
+            VStack(spacing: 1) {
                 Text("\(formatBytes(snapshot.availableBytes)) free")
-                    .font(.caption.weight(.semibold).monospacedDigit())
+                    .font(.system(size: 12, weight: .semibold).monospacedDigit())
                     .foregroundStyle(snapshot.healthLevel == .healthy ? .primary : tint)
+                    .lineLimit(1)
                 if snapshot.potentialCleanupBytes > 0 {
                     Text("\(formatBytes(snapshot.potentialCleanupBytes)) safe")
                         .font(.system(size: 10, weight: .medium).monospacedDigit())
                         .foregroundStyle(.green)
+                        .lineLimit(1)
                 } else {
                     Text(snapshot.healthLevel.label)
                         .font(.system(size: 10))
                         .foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
             }
         }
-        .padding(4)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -137,42 +163,50 @@ private struct MediumDiskWidgetView: View {
 
     var body: some View {
         let tint = healthColor(snapshot.healthLevel)
-        HStack(spacing: 16) {
-            VStack(alignment: .leading, spacing: 8) {
+        HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 5) {
                     Circle().fill(tint).frame(width: 7, height: 7)
                     Text(snapshot.healthLevel.label)
-                        .font(.caption2.weight(.semibold))
+                        .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(tint)
+                        .lineLimit(1)
                 }
+
+                Spacer(minLength: 0)
+
                 ZStack {
-                    Circle().stroke(.quaternary, lineWidth: 10)
+                    Circle().stroke(Color.primary.opacity(0.12), lineWidth: 8)
                     Circle()
                         .trim(from: 0, to: snapshot.usedFraction)
-                        .stroke(tint, style: StrokeStyle(lineWidth: 10, lineCap: .round))
+                        .stroke(tint, style: StrokeStyle(lineWidth: 8, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                     VStack(spacing: 0) {
                         Text("\(Int((snapshot.usedFraction * 100).rounded()))%")
-                            .font(.system(.headline, design: .rounded, weight: .bold))
+                            .font(.system(size: 15, weight: .bold, design: .rounded))
                             .monospacedDigit()
                         Text("used")
-                            .font(.system(size: 9))
+                            .font(.system(size: 8.5))
                             .foregroundStyle(.secondary)
                     }
                 }
-                .frame(width: 68, height: 68)
+                .frame(width: 60, height: 60)
+
+                Spacer(minLength: 0)
+
                 Text("\(formatBytes(snapshot.availableBytes)) free")
-                    .font(.caption.weight(.semibold).monospacedDigit())
+                    .font(.system(size: 11.5, weight: .semibold).monospacedDigit())
+                    .lineLimit(1)
             }
-            .frame(width: 98, alignment: .leading)
+            .frame(width: 96, alignment: .leading)
 
             Divider()
 
-            VStack(alignment: .leading, spacing: 7) {
-                HStack {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
                     Text("DEV STORAGE")
                         .font(.system(size: 10, weight: .bold))
-                        .tracking(0.6)
+                        .tracking(0.5)
                         .foregroundStyle(.secondary)
                     Spacer()
                     if snapshot.potentialCleanupBytes > 0 {
@@ -180,48 +214,52 @@ private struct MediumDiskWidgetView: View {
                             .font(.system(size: 10, weight: .semibold).monospacedDigit())
                             .foregroundStyle(.green)
                     }
+                    Button(intent: RefreshDiskWidgetIntent()) {
+                        Image(systemName: "arrow.clockwise")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
                 }
 
                 if snapshot.topCategories.isEmpty {
                     Text("Open DevSweep to scan developer caches.")
-                        .font(.caption)
+                        .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                         .padding(.top, 4)
                 } else {
-                    let maxBytes = max(snapshot.topCategories.map(\.bytes).max() ?? 1, 1)
+                    let maxBytes = Double(max(snapshot.topCategories.map(\.bytes).max() ?? 1, 1))
                     ForEach(snapshot.topCategories.prefix(3)) { slice in
                         let color = categoryColor(slice.id)
-                        VStack(alignment: .leading, spacing: 3) {
+                        VStack(alignment: .leading, spacing: 2) {
                             HStack {
                                 Circle().fill(color).frame(width: 6, height: 6)
-                                Text(slice.name).font(.caption2.weight(.medium)).lineLimit(1)
+                                Text(slice.name)
+                                    .font(.system(size: 11, weight: .medium))
+                                    .lineLimit(1)
                                 Spacer()
                                 Text(formatBytes(slice.bytes))
-                                    .font(.caption2.monospacedDigit())
+                                    .font(.system(size: 11).monospacedDigit())
                                     .foregroundStyle(.secondary)
                             }
-                            GeometryReader { proxy in
-                                ZStack(alignment: .leading) {
-                                    Capsule().fill(Color.primary.opacity(0.08))
-                                    Capsule()
-                                        .fill(color.opacity(0.85))
-                                        .frame(width: max(4, proxy.size.width * Double(slice.bytes) / Double(maxBytes)))
-                                }
-                            }
-                            .frame(height: 4)
+                            ProgressView(value: Double(slice.bytes), total: maxBytes)
+                                .progressViewStyle(.linear)
+                                .tint(color)
                         }
                     }
                 }
 
                 Spacer(minLength: 0)
+
                 if let date = snapshot.lastScanDate {
                     Text("Scanned \(date.formatted(.relative(presentation: .named)))")
-                        .font(.system(size: 9))
+                        .font(.system(size: 9.5))
                         .foregroundStyle(.tertiary)
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(4)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -232,73 +270,72 @@ private struct LargeDiskWidgetView: View {
 
     var body: some View {
         let tint = healthColor(snapshot.healthLevel)
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("DevSweep · \(snapshot.volumeName)")
-                        .font(.caption.weight(.semibold))
+                        .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(.secondary)
                     Text("\(formatBytes(snapshot.availableBytes)) free of \(formatBytes(snapshot.totalBytes))")
-                        .font(.system(.title3, design: .rounded, weight: .bold))
+                        .font(.system(size: 16, weight: .bold, design: .rounded))
                         .monospacedDigit()
+                        .lineLimit(1)
                 }
                 Spacer()
                 Text(snapshot.healthLevel.label)
-                    .font(.caption2.weight(.semibold))
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
+                    .font(.system(size: 10, weight: .semibold))
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
                     .background(tint.opacity(0.16), in: Capsule())
                     .foregroundStyle(tint)
-            }
-
-            // Disk bar
-            GeometryReader { proxy in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Color.primary.opacity(0.10))
-                    Capsule()
-                        .fill(tint)
-                        .frame(width: max(6, proxy.size.width * snapshot.usedFraction))
+                Button(intent: RefreshDiskWidgetIntent()) {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .padding(4)
                 }
+                .buttonStyle(.plain)
             }
-            .frame(height: 8)
 
-            HStack(spacing: 10) {
-                metricBox(title: "SAFE TO CLEAN", value: formatBytes(snapshot.potentialCleanupBytes), color: .green)
-                metricBox(title: "DEV STORAGE", value: formatBytes(snapshot.developmentBytes), color: .blue)
+            ProgressView(value: snapshot.usedFraction, total: 1.0)
+                .progressViewStyle(.linear)
+                .tint(tint)
+
+            HStack(spacing: 8) {
+                metricBox(title: "SAFE", value: formatBytes(snapshot.potentialCleanupBytes), color: .green)
+                metricBox(title: "DEV DATA", value: formatBytes(snapshot.developmentBytes), color: .blue)
                 metricBox(title: "RECOVERED", value: formatBytes(snapshot.totalRecoveredBytes), color: .purple)
             }
 
             Divider()
 
-            VStack(alignment: .leading, spacing: 7) {
+            VStack(alignment: .leading, spacing: 6) {
                 Text("TOP DEVELOPER CATEGORIES")
                     .font(.system(size: 10, weight: .bold))
-                    .tracking(0.6)
+                    .tracking(0.5)
                     .foregroundStyle(.secondary)
                 if snapshot.topCategories.isEmpty {
                     Text("Run a scan in DevSweep to populate your breakdown.")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(.secondary)
                 } else {
-                    let maxBytes = max(snapshot.topCategories.map(\.bytes).max() ?? 1, 1)
-                    ForEach(snapshot.topCategories.prefix(5)) { slice in
+                    let maxBytes = Double(max(snapshot.topCategories.map(\.bytes).max() ?? 1, 1))
+                    ForEach(snapshot.topCategories.prefix(4)) { slice in
                         let color = categoryColor(slice.id)
-                        HStack(spacing: 8) {
-                            Circle().fill(color).frame(width: 7, height: 7)
-                            Text(slice.name).font(.caption).lineLimit(1)
-                            Spacer()
-                            GeometryReader { proxy in
-                                ZStack(alignment: .leading) {
-                                    Capsule().fill(Color.primary.opacity(0.08))
-                                    Capsule()
-                                        .fill(color)
-                                        .frame(width: max(4, proxy.size.width * Double(slice.bytes) / Double(maxBytes)))
-                                }
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(spacing: 6) {
+                                Circle().fill(color).frame(width: 6, height: 6)
+                                Text(slice.name)
+                                    .font(.system(size: 11.5, weight: .medium))
+                                    .lineLimit(1)
+                                Spacer()
+                                Text(formatBytes(slice.bytes))
+                                    .font(.system(size: 11.5).monospacedDigit())
+                                    .foregroundStyle(.secondary)
                             }
-                            .frame(width: 64, height: 5)
-                            Text(formatBytes(slice.bytes))
-                                .font(.caption.monospacedDigit())
-                                .foregroundStyle(.secondary)
-                                .frame(width: 60, alignment: .trailing)
+                            ProgressView(value: Double(slice.bytes), total: maxBytes)
+                                .progressViewStyle(.linear)
+                                .tint(color)
                         }
                     }
                 }
@@ -309,26 +346,26 @@ private struct LargeDiskWidgetView: View {
             HStack(spacing: 8) {
                 Link(destination: URL(string: "devsweep://smart-scan")!) {
                     Label("Smart Scan", systemImage: "sparkle.magnifyingglass")
-                        .font(.caption2.weight(.semibold))
-                        .padding(.horizontal, 10).padding(.vertical, 5)
+                        .font(.system(size: 11, weight: .semibold))
+                        .padding(.horizontal, 9).padding(.vertical, 4)
                         .background(Color.accentColor.opacity(0.16), in: Capsule())
                 }
                 Link(destination: URL(string: "devsweep://xcode")!) {
                     Label("Xcode", systemImage: "hammer")
-                        .font(.caption2.weight(.semibold))
-                        .padding(.horizontal, 10).padding(.vertical, 5)
-                        .background(Color.primary.opacity(0.07), in: Capsule())
+                        .font(.system(size: 11, weight: .semibold))
+                        .padding(.horizontal, 9).padding(.vertical, 4)
+                        .background(Color.primary.opacity(0.08), in: Capsule())
                 }
                 Link(destination: URL(string: "devsweep://simulators")!) {
                     Label("Simulators", systemImage: "iphone")
-                        .font(.caption2.weight(.semibold))
-                        .padding(.horizontal, 10).padding(.vertical, 5)
-                        .background(Color.primary.opacity(0.07), in: Capsule())
+                        .font(.system(size: 11, weight: .semibold))
+                        .padding(.horizontal, 9).padding(.vertical, 4)
+                        .background(Color.primary.opacity(0.08), in: Capsule())
                 }
                 Spacer()
             }
         }
-        .padding(4)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func metricBox(title: String, value: String, color: Color) -> some View {
@@ -337,13 +374,16 @@ private struct LargeDiskWidgetView: View {
                 .font(.system(size: 9, weight: .bold))
                 .foregroundStyle(.secondary)
             Text(value)
-                .font(.system(.callout, design: .rounded, weight: .bold))
+                .font(.system(size: 13, weight: .bold, design: .rounded))
                 .monospacedDigit()
                 .foregroundStyle(color)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(8)
-        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 8))
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
+        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
     }
 }
 
