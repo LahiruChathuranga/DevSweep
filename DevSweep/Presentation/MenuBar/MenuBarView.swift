@@ -139,6 +139,8 @@ struct MenuBarView: View {
         .task {
             if environment.overview.phase == .idle {
                 environment.overview.refresh()
+            } else {
+                environment.overview.refreshVolumeOnly()
             }
         }
     }

@@ -30,7 +30,7 @@ targets:
       properties:
         com.apple.security.app-sandbox: false
         com.apple.security.application-groups:
-          - group.BK5748GW3W.com.devsweep.shared
+          - BK5748GW3W.com.devsweep.shared
     info:
       path: DevSweep/Info.plist
       properties:
@@ -61,7 +61,7 @@ targets:
       properties:
         com.apple.security.app-sandbox: true
         com.apple.security.application-groups:
-          - group.BK5748GW3W.com.devsweep.shared
+          - BK5748GW3W.com.devsweep.shared
     info:
       path: DevSweepWidgets/Info.plist
       properties:

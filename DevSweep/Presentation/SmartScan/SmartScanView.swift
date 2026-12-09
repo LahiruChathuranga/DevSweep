@@ -146,8 +146,13 @@ struct SmartScanView: View {
         return VStack(spacing: 12) {
             if !model.groups.isEmpty {
                 HStack(spacing: 8) {
-                    Button("Select All") { model.selectAll() }
-                        .controlSize(.small)
+                    if model.hasReviewRequiredGroups {
+                        Button("Select All Safe") { model.selectAllSafe() }
+                            .controlSize(.small)
+                    } else {
+                        Button("Select All") { model.selectAll() }
+                            .controlSize(.small)
+                    }
                     if model.hasProjectArtifacts {
                         Button("Select 90d+ idle") { model.selectStale(olderThanDays: 90) }
                             .controlSize(.small)
@@ -213,6 +218,13 @@ struct SmartScanView: View {
                                 Text(ByteFormat.string(group.bytes))
                                     .font(.system(size: 13, weight: .semibold).monospacedDigit())
                                     .frame(width: 78, alignment: .trailing)
+                                if group.location.itemMode == .whole, let first = group.items.first {
+                                    Button {
+                                        NSWorkspace.shared.activateFileViewerSelecting([first.url])
+                                    } label: { Image(systemName: "magnifyingglass") }
+                                        .buttonStyle(.borderless)
+                                        .help("Reveal in Finder")
+                                }
                             }
                         }
                         if group.location.itemMode == .children, isExpanded {

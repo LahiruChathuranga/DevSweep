@@ -29,6 +29,14 @@ final class OverviewViewModel {
         totalLocations == 0 ? 0 : min(1, Double(completedLocations) / Double(totalLocations))
     }
 
+    /// Lightweight live disk capacity refresh without re-scanning all developer folders.
+    func refreshVolumeOnly() {
+        if let updated = try? analytics.volumeInfo() {
+            volume = updated
+            onScanCompleted?()
+        }
+    }
+
     func refresh() {
         guard !isScanning else { return }
         do {

@@ -28,7 +28,7 @@ public struct WidgetCategorySlice: Codable, Sendable, Equatable, Identifiable {
 
 /// Lightweight snapshot shared between the DevSweep app, Menu Bar monitor, and WidgetKit extension.
 public struct WidgetSnapshot: Codable, Sendable, Equatable {
-    public static let appGroupID = "group.BK5748GW3W.com.devsweep.shared"
+    public static let appGroupID = "BK5748GW3W.com.devsweep.shared"
 
     public let volumeName: String
     public let totalBytes: Int64

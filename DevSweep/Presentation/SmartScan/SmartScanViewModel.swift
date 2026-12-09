@@ -127,8 +127,21 @@ final class SmartScanViewModel {
         group.items.allSatisfy { selection.contains($0.id) }
     }
 
+    var hasReviewRequiredGroups: Bool {
+        groups.contains { $0.location.reclaimClass == .reviewRequired }
+    }
+
     func selectAll() {
         selection = Set(allItems.map(\.id))
+    }
+
+    /// Selects only regenerable (safe) items, skipping review-required groups such as Xcode Archives.
+    func selectAllSafe() {
+        let safeIDs = groups
+            .filter { $0.location.reclaimClass == .regenerable }
+            .flatMap(\.items)
+            .map(\.id)
+        selection.formUnion(safeIDs)
     }
 
     func selectItems(_ items: [CleanupItem]) {

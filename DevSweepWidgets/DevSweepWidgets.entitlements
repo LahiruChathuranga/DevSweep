@@ -6,7 +6,7 @@
 	<true/>
 	<key>com.apple.security.application-groups</key>
 	<array>
-		<string>group.BK5748GW3W.com.devsweep.shared</string>
+		<string>BK5748GW3W.com.devsweep.shared</string>
 	</array>
 </dict>
 </plist>
