@@ -45,6 +45,7 @@
 		B8628E6B296E1D4DCA242233 /* XcodeViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC37A0E740DA0B11348AD48D /* XcodeViewModelTests.swift */; };
 		C398DE3B732779EF681CE443 /* SmartScanViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A2FFA8894E9048AFFC75996 /* SmartScanViewModel.swift */; };
 		C6121E8C2EBF2920948BF6C0 /* SmartScanView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06B583096CCC86A2F929F9BA /* SmartScanView.swift */; };
+		CC40F350FA5BF73C03D5C0A5 /* FileIconCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F7A935E133C2BF8C884CE5B /* FileIconCache.swift */; };
 		CEC0250BB2A5C7CBB0044D5C /* SparkleUpdaterController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A02877745C4B203CBCEE1C4A /* SparkleUpdaterController.swift */; };
 		D4C19E89BD47A052BD8B4B5B /* DevSweepKit in Frameworks */ = {isa = PBXBuildFile; productRef = 4822394C08143510EFE60E82 /* DevSweepKit */; };
 		DA38A735267123E0A7FC81F6 /* SettingsViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACDC9FA318CA31D725A371BE /* SettingsViewModelTests.swift */; };
@@ -115,6 +116,7 @@
 		8513A1696142457C17600202 /* DevSweepWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = DevSweepWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		8A2AEC1016577D98193A2DB7 /* DevToolsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DevToolsView.swift; sourceTree = "<group>"; };
 		8AFBC74E836A4A7477D132FD /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		8F7A935E133C2BF8C884CE5B /* FileIconCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileIconCache.swift; sourceTree = "<group>"; };
 		9ACF25356B0A9219EE971851 /* AppEnvironment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppEnvironment.swift; sourceTree = "<group>"; };
 		A02877745C4B203CBCEE1C4A /* SparkleUpdaterController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SparkleUpdaterController.swift; sourceTree = "<group>"; };
 		A3F0A8736154D3CE65C7FAA1 /* HistoryViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryViewModel.swift; sourceTree = "<group>"; };
@@ -329,6 +331,7 @@
 			isa = PBXGroup;
 			children = (
 				EC1AB5BB695C3CB46A5078F1 /* Components.swift */,
+				8F7A935E133C2BF8C884CE5B /* FileIconCache.swift */,
 				3C20CF33E2C3B1ECF1DEA21A /* StudioChrome.swift */,
 				F00B9B58745585DE340D8EB8 /* Charts */,
 			);
@@ -497,6 +500,7 @@
 				6BDBE8E93929FE20C067E4CE /* DevToolsViewModel.swift in Sources */,
 				353E03373F7E3661F77C6530 /* DuplicatesView.swift in Sources */,
 				5DA26FAF0D5AA3B0B9BA66AD /* DuplicatesViewModel.swift in Sources */,
+				CC40F350FA5BF73C03D5C0A5 /* FileIconCache.swift in Sources */,
 				FB19C1D784D95FDBA69E7794 /* HistoryChartData.swift in Sources */,
 				48379794C151F83686E41C3A /* HistoryView.swift in Sources */,
 				780E8A566D7B51FA1EDAA17F /* HistoryViewModel.swift in Sources */,

@@ -255,7 +255,7 @@ struct LargeFilesView: View {
             }
 
             Card(padding: 16) {
-                VStack(alignment: .leading, spacing: 8) {
+                LazyVStack(alignment: .leading, spacing: 8) {
                     if visible.isEmpty && model.scan.phase != .scanning {
                         Text("No matching files.")
                             .foregroundStyle(.secondary)
@@ -279,7 +279,7 @@ struct LargeFilesView: View {
                                 Image(systemName: selected ? "checkmark.square.fill" : "square")
                                     .font(.system(size: 14))
                                     .foregroundStyle(selected ? Color.accentColor : Color.secondary)
-                                Image(nsImage: NSWorkspace.shared.icon(forFile: item.url.path))
+                                Image(nsImage: FileIconCache.icon(for: item.url))
                                     .resizable()
                                     .frame(width: 22, height: 22)
                                 VStack(alignment: .leading, spacing: 2) {

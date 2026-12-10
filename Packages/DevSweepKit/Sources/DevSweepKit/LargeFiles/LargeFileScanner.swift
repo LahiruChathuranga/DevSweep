@@ -88,7 +88,7 @@ public struct LargeFileScanner: ScanEngine {
         let libraryPath = home.resolvingSymlinksInPath().appendingPathComponent("Library").path
 
         return AsyncStream { continuation in
-            let task = Task {
+            let task = Task.detached(priority: .utility) {
                 let items = await Self.find(roots: roots, threshold: threshold, maxResults: maxResults,
                                             libraryPath: libraryPath)
                 if !Task.isCancelled {
@@ -103,39 +103,46 @@ public struct LargeFileScanner: ScanEngine {
     static func find(roots: [URL], threshold: Int64, maxResults: Int, libraryPath: String) async -> [CleanupItem] {
         let keys: [URLResourceKey] = [.isRegularFileKey, .isDirectoryKey, .totalFileAllocatedSizeKey,
                                       .fileAllocatedSizeKey, .contentModificationDateKey]
+        let keySet = Set(keys)
+        let lowerLibraryPath = libraryPath.lowercased()
         var found: [CleanupItem] = []
 
         for root in roots {
             guard let enumerator = FileManager.default.enumerator(
                 at: root.resolvingSymlinksInPath(), includingPropertiesForKeys: keys,
                 options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { continue }
-            var count = 0
-            while let url = enumerator.nextObject() as? URL {
-                count += 1
-                if count % 512 == 0 {
-                    if Task.isCancelled { return [] }
-                    if count % 8192 == 0 { await Task.yield() }
-                }
-                guard let values = try? url.resourceValues(forKeys: Set(keys)) else { continue }
-                if values.isDirectory == true {
-                    let lower = url.lastPathComponent.lowercased()
-                    if url.resolvingSymlinksInPath().path.lowercased() == libraryPath.lowercased()
-                        || lower == "node_modules"
-                        || PathSafety.packageExtensions.contains(url.pathExtension.lowercased()) {
-                        enumerator.skipDescendants()
+            var finishedRoot = false
+            while !finishedRoot {
+                if Task.isCancelled { return [] }
+                autoreleasepool {
+                    for _ in 0..<512 {
+                        guard let url = enumerator.nextObject() as? URL else {
+                            finishedRoot = true
+                            return
+                        }
+                        guard let values = try? url.resourceValues(forKeys: keySet) else { continue }
+                        if values.isDirectory == true {
+                            let lower = url.lastPathComponent.lowercased()
+                            if lower == "node_modules"
+                                || PathSafety.packageExtensions.contains(url.pathExtension.lowercased())
+                                || (lower == "library" && url.resolvingSymlinksInPath().path.lowercased() == lowerLibraryPath) {
+                                enumerator.skipDescendants()
+                            }
+                            continue
+                        }
+                        guard values.isRegularFile == true else { continue }
+                        let bytes = Int64(values.totalFileAllocatedSize ?? values.fileAllocatedSize ?? 0)
+                        guard bytes >= threshold else { continue }
+                        let kind = LargeFileKind.kind(for: url)
+                        found.append(CleanupItem(url: url, locationID: locationID, locationName: kind.displayName,
+                                                 category: .largeFiles, bytes: bytes, fileCount: 1,
+                                                 modificationDate: values.contentModificationDate))
+                        if found.count > maxResults * 2 {
+                            found = Array(found.sorted { $0.bytes > $1.bytes }.prefix(maxResults))
+                        }
                     }
-                    continue
                 }
-                guard values.isRegularFile == true else { continue }
-                let bytes = Int64(values.totalFileAllocatedSize ?? values.fileAllocatedSize ?? 0)
-                guard bytes >= threshold else { continue }
-                let kind = LargeFileKind.kind(for: url)
-                found.append(CleanupItem(url: url, locationID: locationID, locationName: kind.displayName,
-                                         category: .largeFiles, bytes: bytes, fileCount: 1,
-                                         modificationDate: values.contentModificationDate))
-                if found.count > maxResults * 2 {
-                    found = Array(found.sorted { $0.bytes > $1.bytes }.prefix(maxResults))
-                }
+                await Task.yield()
             }
         }
         return Array(found.sorted { $0.bytes > $1.bytes }.prefix(maxResults))

@@ -155,7 +155,7 @@ struct DuplicatesView: View {
     }
 
     private var groupList: some View {
-        VStack(spacing: 12) {
+        LazyVStack(spacing: 12) {
             ForEach(model.activeGroups) { group in
                 let perFile = group.items.first?.bytes ?? 0
                 let waste = perFile * Int64(max(0, group.items.count - 1))
@@ -175,7 +175,7 @@ struct DuplicatesView: View {
                                 Image(systemName: selected ? "checkmark.square.fill" : "square")
                                     .font(.system(size: 14))
                                     .foregroundStyle(selected ? Color.accentColor : Color.secondary)
-                                Image(nsImage: NSWorkspace.shared.icon(forFile: item.url.path))
+                                Image(nsImage: FileIconCache.icon(for: item.url))
                                     .resizable()
                                     .frame(width: 20, height: 20)
                                 VStack(alignment: .leading, spacing: 2) {

@@ -95,15 +95,29 @@ final class SmartScanViewModel {
         phase = .scanning
         scanTask = Task { [scanEngine] in
             var collected: [ScanGroup] = []
+            var pendingFlush = false
+            var lastFlush = ContinuousClock.now
+            let flushInterval: Duration = .milliseconds(80)
+
             for await batch in scanEngine.scan() {
                 self.completedLocations += 1
                 if !batch.items.isEmpty {
                     collected.append(ScanGroup(location: batch.location, items: batch.items))
-                    collected.sort { $0.bytes > $1.bytes }
-                    self.groups = collected
+                    pendingFlush = true
+                    let now = ContinuousClock.now
+                    if now - lastFlush >= flushInterval {
+                        collected.sort { $0.bytes > $1.bytes }
+                        self.groups = collected
+                        pendingFlush = false
+                        lastFlush = now
+                    }
                 }
             }
             if Task.isCancelled { return }
+            if pendingFlush {
+                collected.sort { $0.bytes > $1.bytes }
+                self.groups = collected
+            }
             self.phase = .ready
         }
     }

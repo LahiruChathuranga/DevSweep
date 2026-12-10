@@ -43,7 +43,7 @@ public struct DuplicateScanner: ScanEngine {
         let libraryPath = home.resolvingSymlinksInPath().appendingPathComponent("Library").path
 
         return AsyncStream { continuation in
-            let task = Task {
+            let task = Task.detached(priority: .utility) {
                 let groups = await Self.findDuplicateGroups(roots: roots, threshold: threshold,
                                                             maxGroups: maxGroups, libraryPath: libraryPath)
                 if !Task.isCancelled {
@@ -71,6 +71,8 @@ public struct DuplicateScanner: ScanEngine {
             .totalFileAllocatedSizeKey, .fileAllocatedSizeKey,
             .contentModificationDateKey, .fileResourceIdentifierKey
         ]
+        let keySet = Set(keys)
+        let lowerLibraryPath = libraryPath.lowercased()
         var bySize: [Int64: [FileEntry]] = [:]
         var seenInodes = Set<NSObject>()
 
@@ -79,60 +81,80 @@ public struct DuplicateScanner: ScanEngine {
             guard let enumerator = FileManager.default.enumerator(
                 at: root.resolvingSymlinksInPath(), includingPropertiesForKeys: keys,
                 options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { continue }
-            var count = 0
-            while let url = enumerator.nextObject() as? URL {
-                count += 1
-                if count % 512 == 0 {
-                    if Task.isCancelled { return [] }
-                    if count % 8192 == 0 { await Task.yield() }
-                }
-                guard let values = try? url.resourceValues(forKeys: Set(keys)) else { continue }
-                if values.isDirectory == true {
-                    let lower = url.lastPathComponent.lowercased()
-                    if url.resolvingSymlinksInPath().path.lowercased() == libraryPath.lowercased()
-                        || lower == "node_modules"
-                        || lower == ".git"
-                        || PathSafety.packageExtensions.contains(url.pathExtension.lowercased()) {
-                        enumerator.skipDescendants()
+            var finishedRoot = false
+            while !finishedRoot {
+                if Task.isCancelled { return [] }
+                // Drain Obj-C bridged URL / URLResourceValues objects every 512 entries.
+                autoreleasepool {
+                    for _ in 0..<512 {
+                        guard let url = enumerator.nextObject() as? URL else {
+                            finishedRoot = true
+                            return
+                        }
+                        guard let values = try? url.resourceValues(forKeys: keySet) else { continue }
+                        if values.isDirectory == true {
+                            let lower = url.lastPathComponent.lowercased()
+                            if lower == "node_modules"
+                                || lower == ".git"
+                                || PathSafety.packageExtensions.contains(url.pathExtension.lowercased())
+                                || (lower == "library" && url.resolvingSymlinksInPath().path.lowercased() == lowerLibraryPath) {
+                                enumerator.skipDescendants()
+                            }
+                            continue
+                        }
+                        guard values.isRegularFile == true else { continue }
+                        // Filter by threshold BEFORE tracking inodes to keep memory tiny.
+                        let logical = Int64(values.fileSize ?? 0)
+                        guard logical >= threshold else { continue }
+                        if let inode = values.fileResourceIdentifier as? NSObject,
+                           !seenInodes.insert(inode).inserted {
+                            continue
+                        }
+                        let allocated = Int64(values.totalFileAllocatedSize ?? values.fileAllocatedSize ?? Int(logical))
+                        bySize[logical, default: []].append(
+                            FileEntry(url: url, logicalBytes: logical, allocatedBytes: allocated,
+                                      modificationDate: values.contentModificationDate)
+                        )
                     }
-                    continue
                 }
-                guard values.isRegularFile == true else { continue }
-                // Skip hard links pointing to the same underlying inode.
-                if let inode = values.fileResourceIdentifier as? NSObject, !seenInodes.insert(inode).inserted {
-                    continue
-                }
-                let logical = Int64(values.fileSize ?? 0)
-                guard logical >= threshold else { continue }
-                let allocated = Int64(values.totalFileAllocatedSize ?? values.fileAllocatedSize ?? Int(logical))
-                bySize[logical, default: []].append(
-                    FileEntry(url: url, logicalBytes: logical, allocatedBytes: allocated,
-                              modificationDate: values.contentModificationDate)
-                )
+                await Task.yield()
             }
         }
+        seenInodes.removeAll(keepingCapacity: false)
 
         // Stage 2: Edge hash (first 4 KB + last 4 KB) for size collisions.
         var byPartial: [String: [FileEntry]] = [:]
+        var hashedCount = 0
         for (_, entries) in bySize where entries.count >= 2 {
             if Task.isCancelled { return [] }
             for entry in entries {
-                if let partial = partialHash(of: entry.url, fileSize: entry.logicalBytes) {
+                if Task.isCancelled { return [] }
+                let partial = autoreleasepool {
+                    partialHash(of: entry.url, fileSize: entry.logicalBytes)
+                }
+                if let partial {
                     byPartial["\(entry.logicalBytes)-\(partial)", default: []].append(entry)
                 }
+                hashedCount += 1
+                if hashedCount % 32 == 0 { await Task.yield() }
             }
         }
+        bySize.removeAll(keepingCapacity: false)
 
         // Stage 3: Full streaming SHA-256 for partial-hash collisions.
         var byFull: [String: [FileEntry]] = [:]
         for (_, entries) in byPartial where entries.count >= 2 {
             if Task.isCancelled { return [] }
             for entry in entries {
-                if let digest = fullSHA256(of: entry.url) {
+                if Task.isCancelled { return [] }
+                let digest = autoreleasepool { fullSHA256(of: entry.url) }
+                if let digest {
                     byFull[digest, default: []].append(entry)
                 }
+                await Task.yield()
             }
         }
+        byPartial.removeAll(keepingCapacity: false)
 
         // Build ScanBatch per duplicate group, sorted by reclaimable waste descending.
         let batches: [(waste: Int64, batch: ScanBatch)] = byFull.compactMap { digest, entries in
@@ -187,8 +209,17 @@ public struct DuplicateScanner: ScanEngine {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
         defer { try? handle.close() }
         var hasher = SHA256()
-        while let data = try? handle.read(upToCount: 65_536), !data.isEmpty {
-            hasher.update(data: data)
+        let chunkSize = 262_144 // 256 KB streaming buffer
+        while true {
+            if Task.isCancelled { return nil }
+            let done: Bool = autoreleasepool {
+                guard let data = try? handle.read(upToCount: chunkSize), !data.isEmpty else {
+                    return true
+                }
+                hasher.update(data: data)
+                return false
+            }
+            if done { break }
         }
         return hasher.finalize().map { String(format: "%02x", $0) }.joined()
     }
