@@ -6,6 +6,19 @@
     <description>Most recent signed and notarized releases of DevSweep for macOS.</description>
     <language>en</language>
     <item>
+      <title>DevSweep 0.2.3</title>
+      <pubDate>Thu, 10 Dec 2026 10:09:00 +0800</pubDate>
+      <sparkle:version>6</sparkle:version>
+      <sparkle:shortVersionString>0.2.3</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <sparkle:releaseNotesLink>https://github.com/LahiruChathuranga/DevSweep/releases/tag/v0.2.3</sparkle:releaseNotesLink>
+      <enclosure
+        url="https://github.com/LahiruChathuranga/DevSweep/releases/download/v0.2.3/DevSweep-0.2.3.dmg"
+        sparkle:edSignature="0h7AC4OHpay3qmf2oEz5jBubuo7abh8X7ohev5S1zk88FSAplNIgHstCn/2hyFAxvXCbJfXXHbezWwmpPkr0Cg=="
+        length="4011559"
+        type="application/octet-stream" />
+    </item>
+    <item>
       <title>DevSweep 0.2.2</title>
       <pubDate>Thu, 10 Dec 2026 00:18:00 +0800</pubDate>
       <sparkle:version>5</sparkle:version>
